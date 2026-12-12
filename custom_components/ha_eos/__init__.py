@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from datetime import timedelta
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_URL, Platform
 from homeassistant.core import HomeAssistant
@@ -11,12 +14,22 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from eos_client import EosClient, EosError, EosUnsupportedVersionError
 
-from .const import DOMAIN
+from .const import CONF_RUN_INTERVAL_MIN, DEFAULT_RUN_INTERVAL_MIN, DOMAIN
 from .coordinator import EosCoordinator
+from .runner import EosRunner
+from .site import Site, build_site
 
-PLATFORMS: list[Platform] = [Platform.SENSOR]
+PLATFORMS: list[Platform] = [Platform.BUTTON, Platform.SENSOR]
 
-type EosConfigEntry = ConfigEntry[EosCoordinator]
+
+@dataclass(slots=True)
+class EosRuntimeData:
+    coordinator: EosCoordinator
+    runner: EosRunner
+    site: Site
+
+
+type EosConfigEntry = ConfigEntry[EosRuntimeData]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: EosConfigEntry) -> bool:
@@ -28,7 +41,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: EosConfigEntry) -> bool:
     except EosError as err:
         raise ConfigEntryNotReady(str(err)) from err
 
+    site = build_site(entry)
     coordinator = EosCoordinator(hass, entry, client)
+    interval = timedelta(minutes=entry.options.get(CONF_RUN_INTERVAL_MIN, DEFAULT_RUN_INTERVAL_MIN))
+    runner = EosRunner(hass, client, coordinator, site, interval)
+    try:
+        await runner.async_sync_config()
+    except EosError as err:
+        raise ConfigEntryNotReady(f"Writing the site to EOS failed: {err}") from err
+
     await coordinator.async_config_entry_first_refresh()
     hub = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
@@ -40,9 +61,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: EosConfigEntry) -> bool:
         configuration_url=entry.data[CONF_URL],
     )
     coordinator.hub_device_id = hub.id
-    entry.runtime_data = coordinator
+    entry.runtime_data = EosRuntimeData(coordinator, runner, site)
+
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+    runner.async_start()
+    entry.async_on_unload(runner.async_stop)
+    entry.async_create_background_task(hass, runner.async_run("setup"), "ha_eos initial run")
     return True
+
+
+async def _async_update_listener(hass: HomeAssistant, entry: EosConfigEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: EosConfigEntry) -> bool:

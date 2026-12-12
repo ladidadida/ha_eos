@@ -15,14 +15,15 @@
 
 ## Phase 2 – Site model and measurements
 
-- [ ] Options flow: grid, inverters, batteries, vehicles, wallboxes with entity mapping
-- [ ] Write static device parameters to EOS
-- [ ] Push measurements (SoC, power, meter readings) to EOS
-- [ ] Trigger energy management runs
+- [x] Subentries for inverters, batteries and vehicles, options for grid and meters
+- [x] Write static device parameters to EOS (integration owns the devices)
+- [x] Push meter readings, pass SoC and plug state with each run
+- [x] Trigger energy management runs (interval, plug change, button)
 
 ## Phase 3 – Execution
 
 - [ ] Shadow mode: show planned actuator commands
+- [ ] Wallbox subentry (vehicle assignment, actuators)
 - [ ] Battery and wallbox control
 - [ ] Validation, plan expiry, fallback
 

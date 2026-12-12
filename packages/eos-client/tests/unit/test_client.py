@@ -249,3 +249,24 @@ async def test_empty_body_is_none(aiohttp_server: ServerFactory) -> None:
     )
     async with session:
         assert await client.import_prediction("LoadImport", {"x": [1]}) is None
+
+
+async def test_put_measurement_value(aiohttp_server: ServerFactory) -> None:
+    from datetime import UTC, datetime
+
+    received: dict[str, str] = {}
+
+    async def handler(request: web.Request) -> web.Response:
+        received.update(request.query)
+        return web.json_response(None)
+
+    client, session = await make_client(aiohttp_server, [web.put("/v1/measurement/value", handler)])
+    async with session:
+        await client.put_measurement_value("bat1-soc-factor", 0.5, datetime(2026, 1, 1, tzinfo=UTC))
+        with pytest.raises(ValueError):
+            await client.put_measurement_value("k", 1, datetime(2026, 1, 1))
+    assert received == {
+        "datetime": "2026-01-01T00:00:00+00:00",
+        "key": "bat1-soc-factor",
+        "value": "0.5",
+    }

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from datetime import datetime
 from typing import Any, Final
 from urllib.parse import quote
 
@@ -100,6 +101,16 @@ class EosClient:
         """Push forecast data to an import provider, e.g. ``ElecPriceImport``."""
         await self._request("PUT", f"/v1/prediction/import/{quote(provider_id, safe='')}", data)
 
+    async def put_measurement_value(self, key: str, value: float, at: datetime) -> None:
+        """Store one measurement, e.g. a meter reading in kWh or a SoC factor."""
+        if at.tzinfo is None:
+            raise ValueError("Measurement time needs a time zone")
+        await self._request(
+            "PUT",
+            "/v1/measurement/value",
+            params={"datetime": at.isoformat(), "key": key, "value": repr(float(value))},
+        )
+
     async def _request_optional(self, method: str, path: str) -> Any:
         try:
             return await self._request(method, path)
@@ -109,13 +120,21 @@ class EosClient:
             raise
 
     async def _request(
-        self, method: str, path: str, payload: Any = None, *, timeout: float | None = None
+        self,
+        method: str,
+        path: str,
+        payload: Any = None,
+        *,
+        params: dict[str, str] | None = None,
+        timeout: float | None = None,
     ) -> Any:
         url = self._base_url + path
         kwargs: dict[str, Any] = {
             "timeout": self._timeout if timeout is None else aiohttp.ClientTimeout(total=timeout)
         }
-        if method in ("PUT", "POST"):
+        if params is not None:
+            kwargs["params"] = params
+        elif method in ("PUT", "POST"):
             kwargs["data"] = json.dumps(payload)
             kwargs["headers"] = {"Content-Type": "application/json"}
         try:

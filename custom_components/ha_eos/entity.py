@@ -9,6 +9,7 @@ from .const import DOMAIN
 from .coordinator import DeviceKind, EosCoordinator
 
 DEVICE_MODELS = {
+    DeviceKind.INVERTER: "Inverter",
     DeviceKind.BATTERY: "Battery",
     DeviceKind.VEHICLE: "Electric vehicle",
     DeviceKind.APPLIANCE: "Home appliance",
@@ -28,12 +29,12 @@ class EosEntity(CoordinatorEntity[EosCoordinator]):
 
 
 class EosDeviceEntity(CoordinatorEntity[EosCoordinator]):
-    """Entity of one device planned by EOS, identified by its EOS device ID."""
+    """Entity of one configured device, identified by its EOS device ID."""
 
     _attr_has_entity_name = True
 
     def __init__(
-        self, coordinator: EosCoordinator, device_id: str, kind: DeviceKind, key: str
+        self, coordinator: EosCoordinator, device_id: str, name: str, kind: DeviceKind, key: str
     ) -> None:
         super().__init__(coordinator)
         entry = coordinator.config_entry
@@ -42,12 +43,8 @@ class EosDeviceEntity(CoordinatorEntity[EosCoordinator]):
         self._attr_unique_id = f"{entry.entry_id}_{device_id}_{key}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, f"{entry.entry_id}_{device_id}")},
-            name=device_id,
+            name=name,
             model=DEVICE_MODELS[kind],
         )
         if coordinator.hub_device_id is not None:
             self._attr_device_info["via_device_id"] = coordinator.hub_device_id
-
-    @property
-    def available(self) -> bool:
-        return super().available and self.device_id in self.coordinator.data.devices

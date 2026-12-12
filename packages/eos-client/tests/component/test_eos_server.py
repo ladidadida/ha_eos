@@ -56,3 +56,14 @@ async def test_invalid_value_is_rejected(client: EosClient) -> None:
 async def test_unknown_path_is_rejected(client: EosClient) -> None:
     with pytest.raises(EosApiError):
         await client.get_config_value("does/not/exist")
+
+
+async def test_put_measurement_value(client: EosClient) -> None:
+    from datetime import UTC, datetime
+
+    config = await client.get_config()
+    batteries = config["devices"].get("batteries") or {}
+    if not batteries:
+        pytest.skip("No battery configured")
+    key = next(iter(batteries.values()))["measurement_key_soc_factor"]
+    await client.put_measurement_value(key, 0.42, datetime.now(UTC))

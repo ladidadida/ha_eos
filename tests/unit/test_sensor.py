@@ -12,7 +12,6 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.ha_eos.const import DOMAIN, UPDATE_INTERVAL
-from eos_client import EnergyManagementPlan, NativeSolution
 from tests.common import NOW, MockEos, load_fixture
 
 
@@ -91,11 +90,6 @@ async def test_devices_are_linked_to_hub(hass: HomeAssistant, setup_entry: MockC
     assert by_name["ev1"].model == "Electric vehicle"
 
 
-async def test_appliances_have_no_soc(hass: HomeAssistant, setup_entry: MockConfigEntry) -> None:
-    registry = er.async_get(hass)
-    assert registry.async_get_entity_id("sensor", DOMAIN, f"{setup_entry.entry_id}_ev1_planned_soc")
-
-
 async def test_expired_plan(
     hass: HomeAssistant, setup_entry: MockConfigEntry, freezer: FrozenDateTimeFactory
 ) -> None:
@@ -121,33 +115,28 @@ async def test_no_plan_yet(
     await hass.async_block_till_done()
     assert state(hass, config_entry, "last_optimization") == STATE_UNKNOWN
     assert state(hass, config_entry, "warnings") == "0"
+    assert state(hass, config_entry, "ev1_operation_mode") == STATE_UNKNOWN
     mock_eos.get_solution.assert_not_called()
-    devices = dr.async_entries_for_config_entry(dr.async_get(hass), config_entry.entry_id)
-    assert [d.name for d in devices] == ["EOS"]
 
 
-async def test_new_device_appears_after_new_plan(
-    hass: HomeAssistant,
-    setup_entry: MockConfigEntry,
-    mock_eos: MockEos,
-    freezer: FrozenDateTimeFactory,
+async def test_entities_belong_to_their_subentry(
+    hass: HomeAssistant, setup_entry: MockConfigEntry
 ) -> None:
-    plan = load_fixture("plan")
-    plan["id"] = "plan-2"
-    plan["instructions"].append({**plan["instructions"][0], "resource_id": "bat3", "id": "bat3@x"})
-    native = load_fixture("native_solution")
-    native["energy_management_plan_id"] = "plan-2"
-    native["battery_ids"].append("bat3")
-    mock_eos.get_plan.return_value = EnergyManagementPlan.from_json(plan)
-    mock_eos.get_native_solution.return_value = NativeSolution.from_json(native)
+    registry = er.async_get(hass)
+    subentry_of = {s.unique_id: s.subentry_id for s in setup_entry.subentries.values()}
+    entry = registry.async_get(entity_id(hass, setup_entry, "bat1_planned_soc"))
+    assert entry is not None
+    assert entry.config_subentry_id == subentry_of["bat1"]
+    hub_entry = registry.async_get(entity_id(hass, setup_entry, "warnings"))
+    assert hub_entry is not None and hub_entry.config_subentry_id is None
 
-    freezer.tick(UPDATE_INTERVAL)
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done()
-    assert (
-        state(hass, setup_entry, "bat3_operation_mode")
-        == plan["instructions"][0]["operation_mode_id"]
-    )
+
+async def test_inverters_have_no_plan_sensors(
+    hass: HomeAssistant, setup_entry: MockConfigEntry
+) -> None:
+    registry = er.async_get(hass)
+    unique_id = f"{setup_entry.entry_id}_inv1_operation_mode"
+    assert registry.async_get_entity_id("sensor", DOMAIN, unique_id) is None
 
 
 async def test_solution_is_fetched_once_per_plan(
@@ -156,11 +145,12 @@ async def test_solution_is_fetched_once_per_plan(
     mock_eos: MockEos,
     freezer: FrozenDateTimeFactory,
 ) -> None:
+    plan_calls = mock_eos.get_plan.call_count
     assert mock_eos.get_solution.call_count == 1
     freezer.tick(UPDATE_INTERVAL)
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
-    assert mock_eos.get_plan.call_count == 2
+    assert mock_eos.get_plan.call_count > plan_calls
     assert mock_eos.get_solution.call_count == 1
 
 

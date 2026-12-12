@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Connect to EOS",
-        "description": "Enter the URL of the EOS REST server. EOS {min_version} or newer is required.",
+        "description": "Enter the URL of the EOS REST server. EOS {min_version} or newer is required.\n\nThe integration takes over the device configuration in EOS: devices configured directly in EOS are replaced by the devices you add here.",
         "data": {
           "url": "URL"
         },
@@ -23,9 +23,137 @@
       "already_configured": "This EOS server is already configured."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Grid connection and meters",
+        "data": {
+          "import_limit_w": "Grid import limit",
+          "export_limit_w": "Grid export limit",
+          "grid_import_energy_entity": "Grid import meter",
+          "grid_export_energy_entity": "Grid export meter",
+          "load_energy_entity": "Household consumption meter",
+          "run_interval_min": "Optimization interval"
+        },
+        "data_description": {
+          "grid_import_energy_entity": "Cumulative energy meter, e.g. kWh.",
+          "load_energy_entity": "Cumulative household consumption, used by EOS to adapt the load forecast.",
+          "run_interval_min": "Runs are also started when a vehicle is plugged in or out."
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "inverter": {
+      "entry_type": "Inverter",
+      "initiate_flow": { "user": "Add inverter" },
+      "step": {
+        "user": {
+          "title": "Add inverter",
+          "description": "A battery needs its own inverter. An inverter without a battery serves PV only.",
+          "data": {
+            "name": "Name",
+            "nominal_power_w": "Nominal AC power",
+            "max_ac_charge_power_w": "Maximum AC charging power",
+            "pv_energy_entity": "PV production meter"
+          }
+        },
+        "reconfigure": {
+          "title": "Inverter {device_id}",
+          "data": {
+            "nominal_power_w": "Nominal AC power",
+            "max_ac_charge_power_w": "Maximum AC charging power",
+            "pv_energy_entity": "PV production meter"
+          }
+        }
+      },
+      "error": {
+        "invalid_name": "Enter a name with letters or digits.",
+        "name_in_use": "A device with this name already exists."
+      },
+      "abort": { "reconfigure_successful": "The inverter was updated." }
+    },
+    "battery": {
+      "entry_type": "Battery",
+      "initiate_flow": { "user": "Add battery" },
+      "step": {
+        "user": {
+          "title": "Add battery",
+          "data": {
+            "name": "Name",
+            "inverter": "Inverter",
+            "capacity_wh": "Usable capacity",
+            "max_charge_power_w": "Maximum charging power",
+            "max_discharge_power_w": "Maximum discharging power",
+            "min_soc": "Minimum state of charge",
+            "max_soc": "Maximum state of charge",
+            "soc_entity": "State of charge sensor"
+          }
+        },
+        "reconfigure": {
+          "title": "Battery {device_id}",
+          "data": {
+            "inverter": "Inverter",
+            "capacity_wh": "Usable capacity",
+            "max_charge_power_w": "Maximum charging power",
+            "max_discharge_power_w": "Maximum discharging power",
+            "min_soc": "Minimum state of charge",
+            "max_soc": "Maximum state of charge",
+            "soc_entity": "State of charge sensor"
+          }
+        }
+      },
+      "error": {
+        "invalid_name": "Enter a name with letters or digits.",
+        "name_in_use": "A device with this name already exists.",
+        "min_above_max": "The minimum must be below the maximum."
+      },
+      "abort": {
+        "no_free_inverter": "Add an inverter without a battery first.",
+        "reconfigure_successful": "The battery was updated."
+      }
+    },
+    "vehicle": {
+      "entry_type": "Electric vehicle",
+      "initiate_flow": { "user": "Add electric vehicle" },
+      "step": {
+        "user": {
+          "title": "Add electric vehicle",
+          "data": {
+            "name": "Name",
+            "capacity_wh": "Battery capacity",
+            "max_charge_power_w": "Maximum charging power",
+            "soc_entity": "State of charge sensor",
+            "plugged_entity": "Plugged in"
+          },
+          "data_description": {
+            "plugged_entity": "On while the vehicle is plugged in. Without it the vehicle counts as always plugged in."
+          }
+        },
+        "reconfigure": {
+          "title": "Electric vehicle {device_id}",
+          "data": {
+            "capacity_wh": "Battery capacity",
+            "max_charge_power_w": "Maximum charging power",
+            "soc_entity": "State of charge sensor",
+            "plugged_entity": "Plugged in"
+          }
+        }
+      },
+      "error": {
+        "invalid_name": "Enter a name with letters or digits.",
+        "name_in_use": "A device with this name already exists."
+      },
+      "abort": { "reconfigure_successful": "The electric vehicle was updated." }
+    }
+  },
   "entity": {
+    "button": {
+      "optimize": { "name": "Optimize now" }
+    },
     "sensor": {
       "last_optimization": { "name": "Last optimization" },
+      "last_run": { "name": "Last run" },
       "plan_valid_until": { "name": "Plan valid until" },
       "planned_costs": { "name": "Planned costs" },
       "planned_revenues": { "name": "Planned revenues" },

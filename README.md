@@ -29,6 +29,10 @@ uv run python scripts/eos_demo_site.py --run      # 2 batteries, 2 EVs, offline 
 uv run bam test-component
 ```
 
+The first optimization after an EOS update or with an empty `.eos/` compiles the optimizer with
+numba (about 40 s); the compiled code is cached in `.eos/cache/numba`, later runs take seconds.
+The live integration test overwrites the devices configured in that EOS.
+
 Component tests are not cached reliably by bam, as they depend on the running EOS; use
 `uv run bam --invalidate-cache test-component` to force a rerun.
 
@@ -39,10 +43,10 @@ After changing `bam.yaml`: `uv run bam --ci-output .github/workflows/ci.yml`.
 
 ## Open questions
 
-- Which EOS settings are managed from HA and how existing EOS configuration is synchronized
+- Which further EOS settings (horizon, slot size, forecast providers) are managed from HA
 - Mapping of operation modes to HA actuators, minimum mappings per device
 - What the fallback does per device after plan expiry
-- Triggers for re-optimization, sync intervals (after practical testing)
+- Further triggers for re-optimization (after practical testing)
 - Power groups beyond the grid connection
 
 ## References

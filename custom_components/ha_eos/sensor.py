@@ -13,7 +13,7 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
 )
 from homeassistant.const import PERCENTAGE, EntityCategory
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
@@ -192,30 +192,51 @@ async def async_setup_entry(
     entry: EosConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    coordinator = entry.runtime_data
+    coordinator = entry.runtime_data.coordinator
+    site = entry.runtime_data.site
     async_add_entities(EosSensor(coordinator, description) for description in HUB_SENSORS)
-
-    known: set[str] = set()
-
-    @callback
-    def add_devices() -> None:
-        new = {
-            device_id: kind
-            for device_id, kind in coordinator.data.devices.items()
-            if device_id not in known
-        }
-        if not new:
-            return
-        known.update(new)
+    async_add_entities([EosRunSensor(entry)])
+    for device, kind in (
+        *((b, DeviceKind.BATTERY) for b in site.batteries),
+        *((v, DeviceKind.VEHICLE) for v in site.vehicles),
+    ):
         async_add_entities(
-            EosDeviceSensor(coordinator, device_id, kind, description)
-            for device_id, kind in new.items()
-            for description in DEVICE_SENSORS
-            if description.kinds is None or kind in description.kinds
+            (
+                EosDeviceSensor(coordinator, device.device_id, device.name, kind, description)
+                for description in DEVICE_SENSORS
+                if description.kinds is None or kind in description.kinds
+            ),
+            config_subentry_id=device.subentry_id,
         )
 
-    add_devices()
-    entry.async_on_unload(coordinator.async_add_listener(add_devices))
+
+class EosRunSensor(EosEntity, SensorEntity):
+    """Time of the last optimization run triggered by the integration and its outcome."""
+
+    _attr_translation_key = "last_run"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, entry: EosConfigEntry) -> None:
+        super().__init__(entry.runtime_data.coordinator, "last_run")
+        self._runner = entry.runtime_data.runner
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(self._runner.async_add_listener(self.async_write_ha_state))
+
+    @property
+    def native_value(self) -> datetime | None:
+        result = self._runner.last_result
+        return result.at if result else None
+
+    @property
+    def extra_state_attributes(self) -> Mapping[str, Any]:
+        result = self._runner.last_result
+        return {
+            "success": None if result is None else result.error is None,
+            "error": result.error if result else None,
+            "reason": result.reason if result else None,
+        }
 
 
 class EosSensor(EosEntity, SensorEntity):
@@ -247,10 +268,11 @@ class EosDeviceSensor(EosDeviceEntity, SensorEntity):
         self,
         coordinator: EosCoordinator,
         device_id: str,
+        name: str,
         kind: DeviceKind,
         description: EosDeviceSensorDescription,
     ) -> None:
-        super().__init__(coordinator, device_id, kind, description.key)
+        super().__init__(coordinator, device_id, name, kind, description.key)
         self.entity_description = description
 
     @property

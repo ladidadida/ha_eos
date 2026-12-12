@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import pytest
-from homeassistant.config_entries import SOURCE_USER
+from homeassistant.config_entries import SOURCE_USER, SubentryFlowResult
 from homeassistant.const import CONF_URL
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -66,3 +66,110 @@ async def test_user_flow_already_configured(
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {CONF_URL: URL})
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
+
+
+async def _start_subentry(
+    hass: HomeAssistant, entry: MockConfigEntry, kind: str
+) -> SubentryFlowResult:
+    return await hass.config_entries.subentries.async_init(
+        (entry.entry_id, kind), context={"source": SOURCE_USER}
+    )
+
+
+async def test_add_inverter_and_battery(
+    hass: HomeAssistant, mock_eos: MockEos, empty_entry: MockConfigEntry
+) -> None:
+    empty_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(empty_entry.entry_id)
+    await hass.async_block_till_done()
+
+    result = await _start_subentry(hass, empty_entry, "battery")
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "no_free_inverter"
+
+    result = await _start_subentry(hass, empty_entry, "inverter")
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"name": "Hybrid Inverter", "nominal_power_w": 8000}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    inverter = next(iter(empty_entry.subentries.values()))
+    assert inverter.data == {"device_id": "hybrid_inverter", "nominal_power_w": 8000}
+    assert inverter.unique_id == "hybrid_inverter"
+
+    result = await _start_subentry(hass, empty_entry, "battery")
+    assert result["type"] is FlowResultType.FORM
+    battery = {
+        "name": "Home Battery",
+        "inverter": "hybrid_inverter",
+        "capacity_wh": 10000,
+        "max_charge_power_w": 5000,
+        "max_discharge_power_w": 5000,
+        "min_soc": 50,
+        "max_soc": 40,
+        "soc_entity": "sensor.soc",
+    }
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], battery)
+    assert result["errors"] == {"min_soc": "min_above_max"}
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {**battery, "min_soc": 10}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+
+    assert any(
+        c.args[0] == ["devices", "batteries"] and "home_battery" in c.args[1]
+        for c in mock_eos.set_config_value.call_args_list
+    )
+
+
+async def test_duplicate_name_is_rejected(
+    hass: HomeAssistant, mock_eos: MockEos, config_entry: MockConfigEntry
+) -> None:
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    result = await _start_subentry(hass, config_entry, "vehicle")
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"name": "EV1", "capacity_wh": 50000, "max_charge_power_w": 11000}
+    )
+    assert result["errors"] == {"name": "name_in_use"}
+
+
+async def test_reconfigure_vehicle(
+    hass: HomeAssistant, mock_eos: MockEos, config_entry: MockConfigEntry
+) -> None:
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    subentry = next(s for s in config_entry.subentries.values() if s.unique_id == "ev2")
+    result = await config_entry.start_subentry_reconfigure_flow(hass, subentry.subentry_id)
+    assert result["type"] is FlowResultType.FORM
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"capacity_wh": 77000, "max_charge_power_w": 11000}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    updated = config_entry.subentries[subentry.subentry_id]
+    assert updated.data == {"device_id": "ev2", "capacity_wh": 77000, "max_charge_power_w": 11000}
+
+
+async def test_options_flow(
+    hass: HomeAssistant, mock_eos: MockEos, config_entry: MockConfigEntry
+) -> None:
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    assert result["type"] is FlowResultType.FORM
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"export_limit_w": 7000, "run_interval_min": 15}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert config_entry.options == {"export_limit_w": 7000, "run_interval_min": 15}
+    assert any(
+        c.args == ("devices/grid_connection/export_limit_w", 7000)
+        for c in mock_eos.set_config_value.call_args_list
+    )

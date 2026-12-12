@@ -1,0 +1,191 @@
+"""Writes the site to EOS, pushes measurements and triggers optimization runs."""
+
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Any
+
+from homeassistant.const import (
+    ATTR_UNIT_OF_MEASUREMENT,
+    PERCENTAGE,
+    STATE_ON,
+    UnitOfEnergy,
+)
+from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
+from homeassistant.util import dt as dt_util
+from homeassistant.util.unit_conversion import EnergyConverter
+
+from eos_client import EosClient, EosError
+
+from .const import LOGGER
+from .coordinator import EosCoordinator
+from .site import Site
+
+ENERGY_UNITS = {
+    UnitOfEnergy.WATT_HOUR,
+    UnitOfEnergy.KILO_WATT_HOUR,
+    UnitOfEnergy.MEGA_WATT_HOUR,
+}
+
+
+@dataclass(frozen=True, slots=True)
+class RunResult:
+    at: datetime
+    error: str | None = None
+    reason: str | None = None
+
+
+def _number(hass: HomeAssistant, entity_id: str | None) -> tuple[float, str | None] | None:
+    if entity_id is None or (state := hass.states.get(entity_id)) is None:
+        return None
+    try:
+        value = float(state.state)
+    except ValueError:
+        return None
+    return value, state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+
+
+def read_soc(hass: HomeAssistant, entity_id: str | None) -> float | None:
+    reading = _number(hass, entity_id)
+    if reading is None:
+        return None
+    value, unit = reading
+    if unit not in (PERCENTAGE, None) or not 0 <= value <= 100:
+        LOGGER.warning("Ignoring SoC of %s: %s %s", entity_id, value, unit or "")
+        return None
+    return value
+
+
+def read_energy_kwh(hass: HomeAssistant, entity_id: str) -> float | None:
+    reading = _number(hass, entity_id)
+    if reading is None:
+        return None
+    value, unit = reading
+    if unit not in ENERGY_UNITS:
+        LOGGER.warning("Ignoring meter %s: unit %s is not an energy unit", entity_id, unit)
+        return None
+    return EnergyConverter.convert(value, unit, UnitOfEnergy.KILO_WATT_HOUR)
+
+
+def is_plugged_in(hass: HomeAssistant, entity_id: str | None) -> bool | None:
+    if entity_id is None or (state := hass.states.get(entity_id)) is None:
+        return None
+    if state.state in ("unavailable", "unknown"):
+        return None
+    return state.state == STATE_ON
+
+
+def build_run_request(hass: HomeAssistant, site: Site, control_slots: int) -> dict[str, Any]:
+    soc: dict[str, float] = {}
+    for device in site.storages:
+        if (value := read_soc(hass, device.soc_entity)) is not None:
+            soc[device.device_id] = value
+    unplugged = {
+        vehicle.device_id: [False] * control_slots
+        for vehicle in site.vehicles
+        if is_plugged_in(hass, vehicle.plugged_entity) is False
+    }
+    request: dict[str, Any] = {"soc": soc}
+    if unplugged:
+        request["vehicle_available"] = unplugged
+    return request
+
+
+class EosRunner:
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        client: EosClient,
+        coordinator: EosCoordinator,
+        site: Site,
+        interval: timedelta,
+    ) -> None:
+        self.hass = hass
+        self.client = client
+        self.coordinator = coordinator
+        self.site = site
+        self.interval = interval
+        self.last_result: RunResult | None = None
+        self._lock = asyncio.Lock()
+        self._unsubscribe: list[CALLBACK_TYPE] = []
+        self._listeners: list[CALLBACK_TYPE] = []
+
+    async def async_sync_config(self) -> None:
+        """Write the devices and meters owned by the integration to EOS."""
+        for kind, devices in self.site.eos_devices().items():
+            await self.client.set_config_value(["devices", kind], devices)
+        await self.client.set_config_value(
+            "devices/grid_connection/import_limit_w", self.site.import_limit_w
+        )
+        await self.client.set_config_value(
+            "devices/grid_connection/export_limit_w", self.site.export_limit_w
+        )
+        for name, keys in self.site.eos_meter_keys().items():
+            await self.client.set_config_value(["measurement", name], keys)
+        await self.client.set_config_value("ems/mode", "PREDICTION")
+
+    @callback
+    def async_start(self) -> None:
+        self._unsubscribe.append(
+            async_track_time_interval(self.hass, self._async_interval, self.interval)
+        )
+        plugged = {v.plugged_entity: v.device_id for v in self.site.vehicles if v.plugged_entity}
+        if plugged:
+
+            @callback
+            def plug_changed(event: Event[EventStateChangedData]) -> None:
+                old, new = event.data["old_state"], event.data["new_state"]
+                if old is None or new is None or old.state == new.state:
+                    return
+                self.hass.async_create_task(
+                    self.async_run("plug", [plugged[event.data["entity_id"]]])
+                )
+
+            self._unsubscribe.append(
+                async_track_state_change_event(self.hass, list(plugged), plug_changed)
+            )
+
+    @callback
+    def async_stop(self) -> None:
+        while self._unsubscribe:
+            self._unsubscribe.pop()()
+
+    @callback
+    def async_add_listener(self, listener: CALLBACK_TYPE) -> CALLBACK_TYPE:
+        self._listeners.append(listener)
+        return lambda: self._listeners.remove(listener)
+
+    async def _async_interval(self, now: datetime) -> None:
+        await self.async_run("interval")
+
+    async def async_push_meters(self, at: datetime) -> None:
+        for key, entity_id in self.site.meters.items():
+            value = read_energy_kwh(self.hass, entity_id)
+            if value is not None:
+                await self.client.put_measurement_value(key, value, at)
+
+    async def async_run(self, reason: str, changed_devices: list[str] | None = None) -> None:
+        async with self._lock:
+            now = dt_util.now()
+            try:
+                optimization = await self.client.get_config_value("optimization")
+                control_slots = int(
+                    optimization["horizon_hours"] * 3600 // optimization["interval_sec"]
+                )
+                await self.async_push_meters(now)
+                request = build_run_request(self.hass, self.site, control_slots)
+                if changed_devices:
+                    request["changed_devices"] = changed_devices
+                await self.client.run_energy_management(request)
+            except (EosError, KeyError, TypeError, ZeroDivisionError) as err:
+                LOGGER.warning("EOS optimization run (%s) failed: %s", reason, err)
+                self.last_result = RunResult(now, str(err), reason)
+            else:
+                LOGGER.debug("EOS optimization run (%s) finished", reason)
+                self.last_result = RunResult(now, None, reason)
+        for listener in list(self._listeners):
+            listener()
+        await self.coordinator.async_request_refresh()

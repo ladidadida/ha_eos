@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
@@ -25,6 +25,7 @@ if TYPE_CHECKING:
 
 
 class DeviceKind(StrEnum):
+    INVERTER = "inverter"
     BATTERY = "battery"
     VEHICLE = "vehicle"
     APPLIANCE = "appliance"
@@ -38,25 +39,6 @@ class EosData:
     plan: EnergyManagementPlan | None = None
     solution: OptimizationSolution | None = None
     native: NativeSolution | None = None
-    devices: dict[str, DeviceKind] = field(default_factory=dict)
-
-
-def _devices(
-    plan: EnergyManagementPlan | None, native: NativeSolution | None
-) -> dict[str, DeviceKind]:
-    devices: dict[str, DeviceKind] = {}
-    if native is not None:
-        for kind, ids in (
-            (DeviceKind.BATTERY, native.battery_ids),
-            (DeviceKind.VEHICLE, native.vehicle_ids),
-            (DeviceKind.APPLIANCE, native.appliance_ids),
-            (DeviceKind.HEAT_SOURCE, native.thermal_ids),
-        ):
-            devices.update(dict.fromkeys(ids, kind))
-    if plan is not None:
-        for resource_id in plan.resource_ids:
-            devices.setdefault(resource_id, DeviceKind.OTHER)
-    return devices
 
 
 class EosCoordinator(DataUpdateCoordinator[EosData]):
@@ -90,4 +72,4 @@ class EosCoordinator(DataUpdateCoordinator[EosData]):
                     native = previous.native if previous is not None else None
         except EosError as err:
             raise UpdateFailed(f"Error communicating with EOS: {err}") from err
-        return EosData(health, plan, solution, native, _devices(plan, native))
+        return EosData(health, plan, solution, native)

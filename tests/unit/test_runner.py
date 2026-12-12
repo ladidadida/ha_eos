@@ -1,0 +1,202 @@
+from __future__ import annotations
+
+from datetime import timedelta
+from typing import Any
+
+import pytest
+from freezegun.api import FrozenDateTimeFactory
+from homeassistant.components.button.const import SERVICE_PRESS
+from homeassistant.const import ATTR_ENTITY_ID, ATTR_UNIT_OF_MEASUREMENT, PERCENTAGE
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
+
+from custom_components.ha_eos.const import DOMAIN
+from custom_components.ha_eos.site import METER_GRID_IMPORT, pv_meter_key
+from eos_client import EosApiError
+from tests.common import GRID_IMPORT, NOW, PLUG_EV1, PV_INV1, SOC_BAT1, SOC_EV1, MockEos
+
+
+def set_states(hass: HomeAssistant, *, plugged: str = "on") -> None:
+    hass.states.async_set(SOC_BAT1, "55", {ATTR_UNIT_OF_MEASUREMENT: PERCENTAGE})
+    hass.states.async_set(SOC_EV1, "30", {ATTR_UNIT_OF_MEASUREMENT: PERCENTAGE})
+    hass.states.async_set(PLUG_EV1, plugged)
+    hass.states.async_set(GRID_IMPORT, "12345.5", {ATTR_UNIT_OF_MEASUREMENT: "kWh"})
+    hass.states.async_set(PV_INV1, "2500000", {ATTR_UNIT_OF_MEASUREMENT: "Wh"})
+
+
+async def setup(
+    hass: HomeAssistant, entry: MockConfigEntry, freezer: FrozenDateTimeFactory, **states: Any
+) -> None:
+    freezer.move_to(NOW)
+    set_states(hass, **states)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+def last_request(mock_eos: MockEos) -> dict[str, Any]:
+    return mock_eos.run_energy_management.call_args.args[0]
+
+
+async def test_sync_writes_owned_config(
+    hass: HomeAssistant,
+    mock_eos: MockEos,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await setup(hass, config_entry, freezer)
+    written = {
+        "/".join(c.args[0]) if isinstance(c.args[0], list) else c.args[0]: c.args[1]
+        for c in mock_eos.set_config_value.call_args_list
+    }
+    assert set(written["devices/batteries"]) == {"bat1", "bat2"}
+    assert set(written["devices/inverters"]) == {"inv1", "inv2"}
+    assert set(written["devices/electric_vehicles"]) == {"ev1", "ev2"}
+    assert written["devices/grid_connection/import_limit_w"] == 16000
+    assert written["devices/grid_connection/export_limit_w"] is None
+    assert written["measurement/grid_import_emr_keys"] == [METER_GRID_IMPORT]
+    assert written["ems/mode"] == "PREDICTION"
+
+
+async def test_initial_run_passes_soc_and_meters(
+    hass: HomeAssistant,
+    mock_eos: MockEos,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await setup(hass, config_entry, freezer)
+    mock_eos.run_energy_management.assert_called_once()
+    assert last_request(mock_eos) == {"soc": {"bat1": 55.0, "ev1": 30.0}}
+    pushed = {c.args[0]: c.args[1] for c in mock_eos.put_measurement_value.call_args_list}
+    assert pushed == {METER_GRID_IMPORT: 12345.5, pv_meter_key("inv1"): 2500.0}
+
+
+async def test_unplugged_vehicle_is_unavailable(
+    hass: HomeAssistant,
+    mock_eos: MockEos,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await setup(hass, config_entry, freezer, plugged="off")
+    assert last_request(mock_eos)["vehicle_available"] == {"ev1": [False] * 96}
+
+
+async def test_plug_change_triggers_run(
+    hass: HomeAssistant,
+    mock_eos: MockEos,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await setup(hass, config_entry, freezer, plugged="off")
+    hass.states.async_set(PLUG_EV1, "on")
+    await hass.async_block_till_done()
+    assert mock_eos.run_energy_management.call_count == 2
+    request = last_request(mock_eos)
+    assert request["changed_devices"] == ["ev1"]
+    assert "vehicle_available" not in request
+
+
+async def test_interval_triggers_run(
+    hass: HomeAssistant,
+    mock_eos: MockEos,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await setup(hass, config_entry, freezer)
+    freezer.tick(timedelta(minutes=5))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert mock_eos.run_energy_management.call_count == 2
+
+
+@pytest.mark.parametrize(
+    ("entity_id", "value", "unit"),
+    [
+        (SOC_BAT1, "unavailable", PERCENTAGE),
+        (SOC_BAT1, "150", PERCENTAGE),
+        (SOC_BAT1, "0.5", "kWh"),
+    ],
+)
+async def test_invalid_soc_is_skipped(
+    hass: HomeAssistant,
+    mock_eos: MockEos,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+    entity_id: str,
+    value: str,
+    unit: str,
+) -> None:
+    freezer.move_to(NOW)
+    set_states(hass)
+    hass.states.async_set(entity_id, value, {ATTR_UNIT_OF_MEASUREMENT: unit})
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert last_request(mock_eos)["soc"] == {"ev1": 30.0}
+
+
+async def test_meter_with_wrong_unit_is_skipped(
+    hass: HomeAssistant,
+    mock_eos: MockEos,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    freezer.move_to(NOW)
+    set_states(hass)
+    hass.states.async_set(GRID_IMPORT, "500", {ATTR_UNIT_OF_MEASUREMENT: "W"})
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    keys = [c.args[0] for c in mock_eos.put_measurement_value.call_args_list]
+    assert keys == [pv_meter_key("inv1")]
+
+
+async def test_failed_run_is_reported(
+    hass: HomeAssistant,
+    mock_eos: MockEos,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    mock_eos.run_energy_management.side_effect = EosApiError(422, "Planning failed", "no PV")
+    await setup(hass, config_entry, freezer)
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id("sensor", DOMAIN, f"{config_entry.entry_id}_last_run")
+    assert entity_id is not None
+    state = hass.states.get(entity_id)
+    assert state is not None
+    assert state.attributes["success"] is False
+    assert "no PV" in state.attributes["error"]
+    assert state.attributes["reason"] == "setup"
+
+
+async def test_button_triggers_run(
+    hass: HomeAssistant,
+    mock_eos: MockEos,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await setup(hass, config_entry, freezer)
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id("button", DOMAIN, f"{config_entry.entry_id}_optimize")
+    assert entity_id is not None
+    await hass.services.async_call(
+        "button", SERVICE_PRESS, {ATTR_ENTITY_ID: entity_id}, blocking=True
+    )
+    assert mock_eos.run_energy_management.call_count == 2
+
+
+async def test_sync_failure_retries_setup(
+    hass: HomeAssistant,
+    mock_eos: MockEos,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    from homeassistant.config_entries import ConfigEntryState
+
+    mock_eos.set_config_value.side_effect = EosApiError(400, "Error on update", "bad")
+    freezer.move_to(NOW)
+    config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert config_entry.state is ConfigEntryState.SETUP_RETRY
