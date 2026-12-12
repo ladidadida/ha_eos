@@ -11,10 +11,19 @@ from .exceptions import (
     EosResponseError,
     EosUnsupportedVersionError,
 )
-from .models import Health
+from .models import (
+    EnergyManagementPlan,
+    Health,
+    Instruction,
+    NativeSolution,
+    OptimizationSolution,
+    PlanningWarning,
+    SolutionSlot,
+)
 
 __all__ = [
     "MIN_EOS_VERSION",
+    "EnergyManagementPlan",
     "EosApiError",
     "EosClient",
     "EosConnectionError",
@@ -22,6 +31,11 @@ __all__ = [
     "EosResponseError",
     "EosUnsupportedVersionError",
     "Health",
+    "Instruction",
+    "NativeSolution",
+    "OptimizationSolution",
+    "PlanningWarning",
+    "SolutionSlot",
     "__version__",
     "config_path",
 ]

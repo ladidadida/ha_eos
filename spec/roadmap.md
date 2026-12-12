@@ -9,9 +9,9 @@
 
 ## Phase 1 – Read and observe
 
-- [ ] Config flow: connection to EOS
-- [ ] Fetch plan and solution, expose as HA entities
-- [ ] Optimization status, plan age, EOS warnings
+- [x] Config flow: connection to EOS
+- [x] Fetch plan and solution, expose as HA entities
+- [x] Optimization status, plan age, EOS warnings
 
 ## Phase 2 – Site model and measurements
 

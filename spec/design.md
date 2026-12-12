@@ -119,6 +119,13 @@ assume a fixed resolution.
 - Shadow mode: instructions are computed and exposed as entities but not executed.
 - Hardware protection remains authoritative; the integration does not replace it.
 
+## Polling
+
+The coordinator polls `/v1/health` and `/v1/energy-management/plan` every minute. Solution and
+native solution are fetched only when the plan ID changes and kept only if the native solution
+references that plan. Device entities are created per EOS device ID as devices appear in the
+plan; batteries and vehicles get a planned state of charge.
+
 ## Operation
 
 - Configuration via config flow, options flow and entity selectors. No custom frontend.

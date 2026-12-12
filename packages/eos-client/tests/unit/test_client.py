@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import Any
 
 import aiohttp
@@ -201,3 +202,50 @@ def test_problem_detail_non_string() -> None:
 
     error = _api_error(422, "Unprocessable", json.dumps({"detail": [{"loc": ["body"]}]}))
     assert error.detail == '[{"loc": ["body"]}]'
+
+
+async def test_plan_is_none_before_first_run(aiohttp_server: ServerFactory) -> None:
+    problem = {"title": "Not Found", "status": 404, "detail": "No plan"}
+    client, session = await make_client(
+        aiohttp_server,
+        [
+            web.get("/v1/energy-management/plan", json_handler(problem, 404)),
+            web.get("/v1/energy-management/optimization/solution", json_handler(problem, 404)),
+            web.get(
+                "/v1/energy-management/optimization/solution/OHMRAKEL42",
+                json_handler(problem, 404),
+            ),
+        ],
+    )
+    async with session:
+        assert await client.get_plan() is None
+        assert await client.get_solution() is None
+        assert await client.get_native_solution() is None
+
+
+async def test_run_energy_management(aiohttp_server: ServerFactory) -> None:
+    plan = json.loads((Path(__file__).parent.parent / "fixtures" / "plan.json").read_text())
+    received: dict[str, Any] = {}
+
+    async def handler(request: web.Request) -> web.Response:
+        received["body"] = await request.json()
+        return web.json_response(plan)
+
+    client, session = await make_client(
+        aiohttp_server, [web.post("/v1/energy-management/run", handler)]
+    )
+    async with session:
+        result = await client.run_energy_management({"soc": {"bat1": 40}})
+    assert received["body"] == {"soc": {"bat1": 40}}
+    assert result.id == plan["id"]
+
+
+async def test_empty_body_is_none(aiohttp_server: ServerFactory) -> None:
+    async def handler(request: web.Request) -> web.Response:
+        return web.Response(status=200)
+
+    client, session = await make_client(
+        aiohttp_server, [web.put("/v1/prediction/import/{provider}", handler)]
+    )
+    async with session:
+        assert await client.import_prediction("LoadImport", {"x": [1]}) is None

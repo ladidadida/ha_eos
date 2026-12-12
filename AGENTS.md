@@ -9,6 +9,8 @@
 - The integration implements no device protocols and no transformations of its own; it only works
   with existing HA entities.
 - `eos_client` must not import Home Assistant. Until it is on PyPI, HACS installs cannot import it.
+- HA APIs change between releases (e.g. `probatio` instead of `voluptuous`, `via_device_id`
+  instead of `via_device`). Check against the installed `homeassistant` in `.venv`, not memory.
 - Tests use `pytest-homeassistant-custom-component`; its exact `homeassistant` pin sets the HA
   version we test against (and the minimum in `hacs.json`).
 - Python, uv, bam. Run `uv run bam ci-checks` before committing. Regenerate

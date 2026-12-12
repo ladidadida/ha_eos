@@ -24,9 +24,16 @@ uv run bam format
 Component tests need a running EOS (`EOS_URL`, default `http://127.0.0.1:8503`):
 
 ```bash
-scripts/eos-dev.sh                 # EOS from ../EOS (EOS_SRC), data in .eos/
-uv run bam test-client-component
+scripts/eos-dev.sh                                # EOS from ../EOS (EOS_SRC), data in .eos/
+uv run python scripts/eos_demo_site.py --run      # 2 batteries, 2 EVs, offline forecasts
+uv run bam test-component
 ```
+
+Component tests are not cached reliably by bam, as they depend on the running EOS; use
+`uv run bam --invalidate-cache test-component` to force a rerun.
+
+`scripts/eos_demo_site.py --fixtures packages/eos-client/tests/fixtures` refreshes the recorded
+EOS responses (trim `solution.json` afterwards).
 
 After changing `bam.yaml`: `uv run bam --ci-output .github/workflows/ci.yml`.
 

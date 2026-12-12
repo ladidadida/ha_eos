@@ -16,7 +16,7 @@ from .exceptions import (
     EosResponseError,
     EosUnsupportedVersionError,
 )
-from .models import Health
+from .models import EnergyManagementPlan, Health, NativeSolution, OptimizationSolution
 
 MIN_EOS_VERSION: Final = Version("0.4.0rc4")
 
@@ -72,9 +72,49 @@ class EosClient:
             await self._request("PUT", f"/v1/config/{config_path(path)}", value)
         )
 
-    async def _request(self, method: str, path: str, payload: Any = None) -> Any:
+    async def get_plan(self) -> EnergyManagementPlan | None:
+        """Current energy management plan, ``None`` before the first successful run."""
+        data = await self._request_optional("GET", "/v1/energy-management/plan")
+        return None if data is None else EnergyManagementPlan.from_json(data)
+
+    async def get_solution(self) -> OptimizationSolution | None:
+        data = await self._request_optional("GET", "/v1/energy-management/optimization/solution")
+        return None if data is None else OptimizationSolution.from_json(data)
+
+    async def get_native_solution(self) -> NativeSolution | None:
+        data = await self._request_optional(
+            "GET", "/v1/energy-management/optimization/solution/OHMRAKEL42"
+        )
+        return None if data is None else NativeSolution.from_json(data)
+
+    async def run_energy_management(
+        self, request: dict[str, Any] | None = None, *, timeout: float = 300.0
+    ) -> EnergyManagementPlan:
+        """Start an optimization run with optional runtime values and return its plan."""
+        data = await self._request(
+            "POST", "/v1/energy-management/run", request or {}, timeout=timeout
+        )
+        return EnergyManagementPlan.from_json(data)
+
+    async def import_prediction(self, provider_id: str, data: dict[str, Any]) -> None:
+        """Push forecast data to an import provider, e.g. ``ElecPriceImport``."""
+        await self._request("PUT", f"/v1/prediction/import/{quote(provider_id, safe='')}", data)
+
+    async def _request_optional(self, method: str, path: str) -> Any:
+        try:
+            return await self._request(method, path)
+        except EosApiError as err:
+            if err.status == 404:
+                return None
+            raise
+
+    async def _request(
+        self, method: str, path: str, payload: Any = None, *, timeout: float | None = None
+    ) -> Any:
         url = self._base_url + path
-        kwargs: dict[str, Any] = {"timeout": self._timeout}
+        kwargs: dict[str, Any] = {
+            "timeout": self._timeout if timeout is None else aiohttp.ClientTimeout(total=timeout)
+        }
         if method in ("PUT", "POST"):
             kwargs["data"] = json.dumps(payload)
             kwargs["headers"] = {"Content-Type": "application/json"}
@@ -90,6 +130,8 @@ class EosClient:
 
         if status >= 400:
             raise _api_error(status, reason, body)
+        if not body.strip():
+            return None
         try:
             return json.loads(body)
         except ValueError as err:
