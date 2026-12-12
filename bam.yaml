@@ -1,0 +1,102 @@
+version: 1
+
+cache:
+  local:
+    enabled: true
+    path: .bam/cache
+
+tasks:
+  lint:
+    command: uv run ruff check .
+    stage: lint
+    inputs:
+      - "custom_components/**/*.py"
+      - "packages/*/src/**/*.py"
+      - "packages/*/tests/**/*.py"
+      - "tests/**/*.py"
+      - pyproject.toml
+
+  format:
+    command: uv run ruff format .
+    inputs:
+      - "custom_components/**/*.py"
+      - "packages/*/src/**/*.py"
+      - "packages/*/tests/**/*.py"
+      - "tests/**/*.py"
+      - pyproject.toml
+
+  format-check:
+    command: uv run ruff format --check .
+    stage: lint
+    inputs:
+      - "custom_components/**/*.py"
+      - "packages/*/src/**/*.py"
+      - "packages/*/tests/**/*.py"
+      - "tests/**/*.py"
+      - pyproject.toml
+
+  typecheck:
+    command: uv run pyright
+    stage: lint
+    inputs:
+      - "custom_components/**/*.py"
+      - "packages/*/src/**/*.py"
+      - "packages/*/tests/**/*.py"
+      - "tests/**/*.py"
+      - pyproject.toml
+      - uv.lock
+
+  test-client:
+    command: uv run pytest -q packages/eos-client/tests/unit --junit-xml=.reports/junit-client.xml
+    stage: test
+    inputs:
+      - "packages/eos-client/src/**/*.py"
+      - "packages/eos-client/tests/**/*.py"
+      - pyproject.toml
+      - uv.lock
+    outputs:
+      - .reports/junit-client.xml
+
+  test-integration:
+    command: uv run pytest -q tests/unit --junit-xml=.reports/junit-integration.xml
+    stage: test
+    inputs:
+      - "custom_components/**/*"
+      - "packages/eos-client/src/**/*.py"
+      - "tests/**/*.py"
+      - pyproject.toml
+      - uv.lock
+    outputs:
+      - .reports/junit-integration.xml
+
+  build-client:
+    command: uv build --package eos-client
+    stage: build
+    inputs:
+      - "packages/eos-client/src/**/*"
+      - packages/eos-client/pyproject.toml
+      - packages/eos-client/README.md
+      - packages/eos-client/LICENSE
+    outputs:
+      - dist/
+    depends_on:
+      - ci-checks
+
+  ci-checks:
+    command: echo "All CI checks passed"
+    stage: build
+    depends_on:
+      - lint
+      - format-check
+      - typecheck
+      - test-client
+      - test-integration
+
+ci:
+  provider: github-actions
+  python_version: "3.14"
+  exclude: [format]
+  triggers:
+    push:
+      branches: [main]
+    pull_request:

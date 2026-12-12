@@ -1,0 +1,115 @@
+name: CI
+'on':
+  push:
+    branches:
+    - main
+  pull_request: null
+env:
+  BAM_TOOL: bam
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.14'
+    - uses: astral-sh/setup-uv@v5
+      with:
+        enable-cache: 'true'
+    - name: Install bam
+      run: uv tool install bam-tool
+    - name: Run lint
+      run: $BAM_TOOL lint
+  format-check:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.14'
+    - uses: astral-sh/setup-uv@v5
+      with:
+        enable-cache: 'true'
+    - name: Install bam
+      run: uv tool install bam-tool
+    - name: Run format-check
+      run: $BAM_TOOL format-check
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.14'
+    - uses: astral-sh/setup-uv@v5
+      with:
+        enable-cache: 'true'
+    - name: Install bam
+      run: uv tool install bam-tool
+    - name: Run typecheck
+      run: $BAM_TOOL typecheck
+  test-client:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.14'
+    - uses: astral-sh/setup-uv@v5
+      with:
+        enable-cache: 'true'
+    - name: Install bam
+      run: uv tool install bam-tool
+    - name: Run test-client
+      run: $BAM_TOOL test-client
+  test-integration:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.14'
+    - uses: astral-sh/setup-uv@v5
+      with:
+        enable-cache: 'true'
+    - name: Install bam
+      run: uv tool install bam-tool
+    - name: Run test-integration
+      run: $BAM_TOOL test-integration
+  build-client:
+    runs-on: ubuntu-latest
+    needs:
+    - ci-checks
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.14'
+    - uses: astral-sh/setup-uv@v5
+      with:
+        enable-cache: 'true'
+    - name: Install bam
+      run: uv tool install bam-tool
+    - name: Run build-client
+      run: $BAM_TOOL build-client
+  ci-checks:
+    runs-on: ubuntu-latest
+    needs:
+    - lint
+    - format-check
+    - typecheck
+    - test-client
+    - test-integration
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.14'
+    - uses: astral-sh/setup-uv@v5
+      with:
+        enable-cache: 'true'
+    - name: Install bam
+      run: uv tool install bam-tool
+    - name: Run ci-checks
+      run: $BAM_TOOL ci-checks

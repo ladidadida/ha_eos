@@ -1,0 +1,125 @@
+# Design
+
+## Goal
+
+Native Home Assistant integration that connects Akkudoktor EOS directly via REST and replaces EVCC.
+EOS optimizes; Home Assistant provides measurements and configuration and executes the EOS schedules
+through existing HA entities. Vendor-independent: no device protocols of our own.
+
+Multiple devices per category (batteries, vehicles, inverters, …) are a core requirement.
+
+## EOS backend
+
+- The optimizer is **OHMRAKEL42**, the sole planner since EOS v0.4.0rc4 (2026-12-08). It plans all
+  configured batteries, vehicles, inverters, home appliances and heat pumps together.
+- Older versions (v0.3.0, v0.4.0rc3 with GENETIC/GENETIC0) handle only one device per category and
+  are not supported. FLEET only existed on a branch that was never merged.
+- **Minimum version: v0.4.0rc4.** The client checks the version on connect.
+- EOS is in RC stage and changes quickly. API assumptions are verified against a fixed reference
+  version and re-checked on upgrades.
+- EOS runs standalone (HA add-on or separate). The EOS-internal HA adapter is not needed.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    S[HA sensors] --> I[EOS integration]
+    U[Config/Options flow] --> I
+    I -->|configuration, measurements| E[EOS]
+    E -->|plan, solution, forecasts| I
+    I --> A[HA actuators]
+    I --> D[Status and plan entities]
+```
+
+Logically separated building blocks, so that e.g. the configuration UI can be replaced later:
+
+| Block | Responsibility |
+|---|---|
+| EOS client | Typed REST client, no HA dependency |
+| Site model | Devices with stable IDs, static parameters, entity mapping |
+| Config sync | Writes the EOS settings managed by the integration |
+| Measurement sync | Reads mapped HA entities and pushes them to EOS |
+| Plan execution | Translates EOS instructions into HA service calls |
+| HA entities | Status, setpoints, forecasts, user targets |
+
+## EOS API
+
+| Purpose | Endpoint |
+|---|---|
+| Read/write configuration | `GET/PUT /v1/config`, `PUT /v1/config/{path}` |
+| Measurements | `PUT /v1/measurement/value`, `…/series`, `…/data` |
+| Trigger a run | `POST /v1/energy-management/run` (optional `soc`, `vehicle_available`, `changed_devices`, …) |
+| Instructions | `GET /v1/energy-management/plan` |
+| Time series, totals | `GET /v1/energy-management/optimization/solution` |
+| Native solution | `GET /v1/energy-management/optimization/solution/OHMRAKEL42` |
+| Forecasts | `/v1/prediction/*` |
+| Health | `GET /v1/health` |
+
+`POST /v1/optimize` and `POST /optimize` are not used (compatibility interfaces, one device per
+category only).
+
+Configuration is written per path. EOS settings not managed by the integration stay untouched.
+
+## Site model
+
+| HA component | EOS | Notes |
+|---|---|---|
+| Grid connection | `devices.grid_connection` | Import/export limits |
+| Inverter / PV | `devices.inverters.<id>` | Linked to a battery via `battery_id`; PV only without |
+| Battery | `devices.batteries.<id>` | Needs exactly one inverter |
+| Electric vehicle | `devices.electric_vehicles.<id>` | Charge target, departure time, availability |
+| Wallbox | — | HA only; executes the charge instruction of its assigned vehicle |
+| Home appliance | `devices.home_appliances.<id>` | Later |
+| Heat pump | `devices.heat_sources.<id>` | Later |
+
+- Device IDs of the integration are identical to the EOS device IDs.
+- Vehicle and wallbox, as well as inverter and battery, are modeled separately. Initially a fixed
+  vehicle ↔ wallbox assignment.
+- OHMRAKEL42 simulates PV per inverter; the forecast comes from EOS.
+- EOS only supports a shared power limit at the grid connection. Arbitrary power groups cannot be
+  mapped.
+- No device limits of our own beyond what EOS imposes.
+
+## Sensors and actuators
+
+| Component | Inputs | Outputs |
+|---|---|---|
+| Grid | Grid power, import and export meters | — |
+| PV | Production power, production meter | — |
+| Household | Consumption meter | — |
+| Battery | SoC, power | Operation mode, charge/discharge power or limit |
+| Vehicle | SoC, plugged in | — |
+| Wallbox | Connection state, charging power | Charging current/power, charge enable |
+
+- Static parameters via HA configuration, dynamic values from the mapped entities.
+- Meter readings go to EOS in kWh (`*_emr_keys`), battery power with EOS sign convention
+  (charging negative).
+- No transformations or calculations of our own. Deviating signs, units or vendor logic are handled
+  with HA template entities, helpers or scripts. Standard unit conversion is done by the integration.
+
+## Plan execution
+
+EOS delivers timestamped instructions per device (`resource_id`, `execution_time`,
+`operation_mode_id`, `operation_mode_factor`). Slots are 15 or 60 minutes; the integration does not
+assume a fixed resolution.
+
+| Device | Modes | Factor |
+|---|---|---|
+| Battery | `IDLE`, `NON_EXPORT`, `SELF_CONSUMPTION`, `FORCED_CHARGE`, `GRID_SUPPORT_EXPORT` | Discharge ceiling, charge level or export level |
+| Vehicle | `IDLE`, `GRID_SUPPORT_IMPORT` | Charge level relative to max charge power |
+| Home appliance | `RUN`, `OFF` | — |
+
+- The plan is executed as is; no additional optimization or PV surplus control.
+- Invalid or unsupported instructions are not executed.
+- A plan expires at `valid_until`. After that a defined fallback behavior applies; the last setpoint
+  is not held.
+- Shadow mode: instructions are computed and exposed as entities but not executed.
+- Hardware protection remains authoritative; the integration does not replace it.
+
+## Operation
+
+- Configuration via config flow, options flow and entity selectors. No custom frontend.
+- HA is meant to be the only UI; EOS settings such as horizon, slot size and forecast providers are
+  set from HA where possible.
+- Status, current setpoints, plan, forecasts and user targets (charge target, departure time) as
+  native HA entities with `unique_id`.

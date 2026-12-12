@@ -1,0 +1,58 @@
+[project]
+name = "ha-eos"
+version = "0.0.0"
+description = "Home Assistant integration for Akkudoktor EOS"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.14.2"
+dependencies = ["eos-client"]
+
+[dependency-groups]
+dev = [
+  "bam-tool>=0.10",
+  "pyright>=1.1",
+  "pytest-cov>=7.0",
+  "pytest-homeassistant-custom-component",
+  "ruff>=0.3",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+eos-client = { workspace = true }
+
+[tool.pytest.ini_options]
+addopts = "--strict-markers --import-mode=importlib"
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+console_output_style = "classic"
+markers = [
+  "component: marks tests as component-level (against a running EOS)",
+  "integration: marks tests as integration-level",
+]
+testpaths = ["tests", "packages/eos-client/tests"]
+
+[tool.pyright]
+typeCheckingMode = "basic"
+pythonVersion = "3.14"
+include = ["custom_components", "packages/eos-client/src", "tests", "packages/eos-client/tests"]
+exclude = ["**/.*", "**/__pycache__", ".venv"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "C90", "UP"]
+extend-ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["eos_client", "custom_components"]
+
+[tool.ruff.format]
+quote-style = "double"
