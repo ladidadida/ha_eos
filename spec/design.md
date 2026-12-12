@@ -59,6 +59,9 @@ Logically separated building blocks, so that e.g. the configuration UI can be re
 category only).
 
 Configuration is written per path. EOS settings not managed by the integration stay untouched.
+`GET /v1/config` masks secrets, so the full configuration is never written back.
+
+Errors come as RFC 7807 problem details (`title`, `detail`); unknown routes return HTML.
 
 ## Site model
 

@@ -57,6 +57,17 @@ tasks:
     outputs:
       - .reports/junit-client.xml
 
+  test-client-component:
+    command: uv run pytest -q -m component packages/eos-client/tests/component --junit-xml=.reports/junit-client-component.xml
+    stage: test
+    inputs:
+      - "packages/eos-client/src/**/*.py"
+      - "packages/eos-client/tests/**/*.py"
+      - pyproject.toml
+      - uv.lock
+    outputs:
+      - .reports/junit-client-component.xml
+
   test-integration:
     command: uv run pytest -q tests/unit --junit-xml=.reports/junit-integration.xml
     stage: test
@@ -95,7 +106,7 @@ tasks:
 ci:
   provider: github-actions
   python_version: "3.14"
-  exclude: [format]
+  exclude: [format, test-client-component]
   triggers:
     push:
       branches: [main]

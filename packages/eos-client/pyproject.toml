@@ -12,7 +12,7 @@ classifiers = [
   "Programming Language :: Python :: 3.14",
   "Typing :: Typed",
 ]
-dependencies = ["aiohttp>=3.11"]
+dependencies = ["aiohttp>=3.11", "packaging>=23"]
 
 [project.urls]
 Repository = "https://github.com/ladidadida/ha_eos"
@@ -27,3 +27,11 @@ raw-options = { root = "../.." }
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/eos_client"]
+
+[tool.pytest.ini_options]
+addopts = "--strict-markers --import-mode=importlib -p no:homeassistant"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+console_output_style = "classic"
+markers = ["component: tests against a running EOS server"]
+testpaths = ["tests"]

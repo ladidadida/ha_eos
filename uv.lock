@@ -1012,10 +1012,14 @@ name = "eos-client"
 source = { editable = "packages/eos-client" }
 dependencies = [
     { name = "aiohttp" },
+    { name = "packaging" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "aiohttp", specifier = ">=3.11" }]
+requires-dist = [
+    { name = "aiohttp", specifier = ">=3.11" },
+    { name = "packaging", specifier = ">=23" },
+]
 
 [[package]]
 name = "execnet"
@@ -1205,6 +1209,7 @@ dependencies = [
 dev = [
     { name = "bam-tool" },
     { name = "pyright" },
+    { name = "pytest-aiohttp" },
     { name = "pytest-cov" },
     { name = "pytest-homeassistant-custom-component" },
     { name = "ruff" },
@@ -1217,6 +1222,7 @@ requires-dist = [{ name = "eos-client", editable = "packages/eos-client" }]
 dev = [
     { name = "bam-tool", specifier = ">=0.10" },
     { name = "pyright", specifier = ">=1.1" },
+    { name = "pytest-aiohttp" },
     { name = "pytest-cov", specifier = ">=7.0" },
     { name = "pytest-homeassistant-custom-component" },
     { name = "ruff", specifier = ">=0.3" },

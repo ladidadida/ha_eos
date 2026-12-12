@@ -21,6 +21,13 @@ uv run bam ci-checks   # lint, format check, typecheck, tests
 uv run bam format
 ```
 
+Component tests need a running EOS (`EOS_URL`, default `http://127.0.0.1:8503`):
+
+```bash
+scripts/eos-dev.sh                 # EOS from ../EOS (EOS_SRC), data in .eos/
+uv run bam test-client-component
+```
+
 After changing `bam.yaml`: `uv run bam --ci-output .github/workflows/ci.yml`.
 
 ## Open questions

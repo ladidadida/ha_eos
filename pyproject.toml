@@ -11,6 +11,7 @@ dependencies = ["eos-client"]
 dev = [
   "bam-tool>=0.10",
   "pyright>=1.1",
+  "pytest-aiohttp",
   "pytest-cov>=7.0",
   "pytest-homeassistant-custom-component",
   "ruff>=0.3",
@@ -35,7 +36,7 @@ markers = [
   "component: marks tests as component-level (against a running EOS)",
   "integration: marks tests as integration-level",
 ]
-testpaths = ["tests", "packages/eos-client/tests"]
+testpaths = ["tests"]
 
 [tool.pyright]
 typeCheckingMode = "basic"
