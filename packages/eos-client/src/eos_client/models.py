@@ -92,6 +92,48 @@ class Instruction:
             raw=data,
         )
 
+    def _level(self) -> float | None:
+        factor = self.operation_mode_factor
+        return factor if factor is not None and 0.0 <= factor <= 1.0 else None
+
+    def battery_controls(self) -> BatteryControls | None:
+        """Controls of a stationary battery; None for a mode OHMRAKEL42 does not use."""
+        mode, level = self.operation_mode_id, self._level()
+        if mode == "IDLE":
+            return BatteryControls(0.0, 0.0, False, 0.0)
+        if mode == "NON_EXPORT":
+            return BatteryControls(0.0, 0.0, True, 0.0)
+        if level is None:
+            return None
+        if mode == "SELF_CONSUMPTION":
+            return BatteryControls(0.0, level, True, 0.0)
+        if mode == "FORCED_CHARGE":
+            return BatteryControls(level, 0.0, True, 0.0)
+        if mode == "GRID_SUPPORT_EXPORT":
+            return BatteryControls(0.0, 1.0, False, level)
+        return None
+
+    def vehicle_charge_level(self) -> float | None:
+        """Charge level of a vehicle as factor of its rated charge power; None if unknown."""
+        if self.operation_mode_id == "IDLE":
+            return 0.0
+        if self.operation_mode_id == "GRID_SUPPORT_IMPORT":
+            return self._level()
+        return None
+
+
+@dataclass(frozen=True, slots=True)
+class BatteryControls:
+    """Controls of a battery instruction, levels as factors of the rated power.
+
+    Mirrors ``battery_controls`` in ``akkudoktoreos.optimization.solution``.
+    """
+
+    grid_charge: float
+    discharge_limit: float
+    pv_charge: bool
+    export: float
+
 
 @dataclass(frozen=True, slots=True)
 class EnergyManagementPlan:

@@ -22,7 +22,7 @@
 
 ## Phase 3 – Execution
 
-- [ ] Shadow mode: show planned actuator commands
+- [x] Shadow mode: show planned actuator commands
 - [ ] Wallbox subentry (vehicle assignment, actuators)
 - [ ] Battery and wallbox control
 - [ ] Validation, plan expiry, fallback
@@ -39,4 +39,5 @@
 - Home appliances, heat pumps
 - Graphical site editor, custom visualization
 - Historical import from the HA recorder
+- Dynamic vehicle ↔ wallbox assignment (e.g. RFID tag)
 - Additional operating modes (instant charging, PV surplus only, manual override)

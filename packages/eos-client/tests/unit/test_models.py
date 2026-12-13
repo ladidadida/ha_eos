@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from eos_client import (
+    BatteryControls,
     EnergyManagementPlan,
     EosResponseError,
     Health,
@@ -87,6 +88,52 @@ def test_instruction_resource_from_id() -> None:
 def test_invalid_instruction(data: Any) -> None:
     with pytest.raises(EosResponseError):
         Instruction.from_json(data)
+
+
+def instruction(mode: str, factor: float | None = 1.0) -> Instruction:
+    return Instruction.from_json(
+        {
+            "resource_id": "x",
+            "execution_time": "2026-12-12T20:30:00+01:00",
+            "operation_mode_id": mode,
+            "operation_mode_factor": factor,
+        }
+    )
+
+
+@pytest.mark.parametrize(
+    ("mode", "factor", "expected"),
+    [
+        ("IDLE", 1.0, BatteryControls(0.0, 0.0, False, 0.0)),
+        ("NON_EXPORT", 1.0, BatteryControls(0.0, 0.0, True, 0.0)),
+        ("SELF_CONSUMPTION", 0.4, BatteryControls(0.0, 0.4, True, 0.0)),
+        ("FORCED_CHARGE", 0.5, BatteryControls(0.5, 0.0, True, 0.0)),
+        ("GRID_SUPPORT_EXPORT", 0.3, BatteryControls(0.0, 1.0, False, 0.3)),
+        ("PEAK_SHAVING", 1.0, None),
+        ("GRID_SUPPORT_IMPORT", 1.0, None),
+        ("FORCED_CHARGE", None, None),
+        ("FORCED_CHARGE", 1.5, None),
+        ("SELF_CONSUMPTION", -0.1, None),
+    ],
+)
+def test_battery_controls(
+    mode: str, factor: float | None, expected: BatteryControls | None
+) -> None:
+    assert instruction(mode, factor).battery_controls() == expected
+
+
+@pytest.mark.parametrize(
+    ("mode", "factor", "expected"),
+    [
+        ("IDLE", 1.0, 0.0),
+        ("GRID_SUPPORT_IMPORT", 0.6, 0.6),
+        ("GRID_SUPPORT_IMPORT", None, None),
+        ("GRID_SUPPORT_IMPORT", 2.0, None),
+        ("FORCED_CHARGE", 1.0, None),
+    ],
+)
+def test_vehicle_charge_level(mode: str, factor: float | None, expected: float | None) -> None:
+    assert instruction(mode, factor).vehicle_charge_level() == expected
 
 
 def test_solution_slots() -> None:

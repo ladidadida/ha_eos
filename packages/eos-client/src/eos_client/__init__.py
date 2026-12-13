@@ -12,6 +12,7 @@ from .exceptions import (
     EosUnsupportedVersionError,
 )
 from .models import (
+    BatteryControls,
     EnergyManagementPlan,
     Health,
     Instruction,
@@ -23,6 +24,7 @@ from .models import (
 
 __all__ = [
     "MIN_EOS_VERSION",
+    "BatteryControls",
     "EnergyManagementPlan",
     "EosApiError",
     "EosClient",

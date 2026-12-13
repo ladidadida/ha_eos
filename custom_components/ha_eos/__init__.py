@@ -19,7 +19,7 @@ from .coordinator import EosCoordinator
 from .runner import EosRunner
 from .site import Site, build_site
 
-PLATFORMS: list[Platform] = [Platform.BUTTON, Platform.SENSOR]
+PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SENSOR]
 
 
 @dataclass(slots=True)

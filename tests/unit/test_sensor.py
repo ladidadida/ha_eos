@@ -77,6 +77,21 @@ async def test_device_sensors(hass: HomeAssistant, setup_entry: MockConfigEntry)
     assert next_change.attributes["schedule"]
 
 
+async def test_command_sensors(hass: HomeAssistant, setup_entry: MockConfigEntry) -> None:
+    assert float(state(hass, setup_entry, "bat1_planned_discharge_limit")) == 5000
+    assert float(state(hass, setup_entry, "bat1_planned_grid_charge_power")) == 0
+    assert float(state(hass, setup_entry, "bat2_planned_export_power")) == 0
+    assert float(state(hass, setup_entry, "ev1_planned_charge_power")) == 11000
+    assert float(state(hass, setup_entry, "ev2_planned_charge_power")) == 0
+    pv = hass.states.get(
+        er.async_get(hass).async_get_entity_id(
+            "binary_sensor", DOMAIN, f"{setup_entry.entry_id}_bat1_planned_pv_charging"
+        )
+        or ""
+    )
+    assert pv is not None and pv.state == "on"
+
+
 async def test_devices_are_linked_to_hub(hass: HomeAssistant, setup_entry: MockConfigEntry) -> None:
     registry = dr.async_get(hass)
     hub = registry.async_get_device_by_identifier(
@@ -100,6 +115,7 @@ async def test_expired_plan(
     await hass.async_block_till_done()
     assert state(hass, setup_entry, "ev1_operation_mode") == STATE_UNKNOWN
     assert state(hass, setup_entry, "ev1_planned_soc") == STATE_UNKNOWN
+    assert state(hass, setup_entry, "ev1_planned_charge_power") == STATE_UNKNOWN
 
 
 async def test_no_plan_yet(

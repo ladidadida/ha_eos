@@ -83,7 +83,8 @@ Errors come as RFC 7807 problem details (`title`, `detail`); unknown routes retu
   from the name at creation and never changes.
 - Device IDs of the integration are identical to the EOS device IDs.
 - Vehicle and wallbox, as well as inverter and battery, are modeled separately. Initially a fixed
-  vehicle ↔ wallbox assignment.
+  vehicle ↔ wallbox assignment; the wallbox determines its vehicle, so a dynamic source (e.g. an
+  RFID tag entity) can be added later.
 - OHMRAKEL42 simulates PV per inverter; the forecast comes from EOS.
 - EOS only supports a shared power limit at the grid connection. Arbitrary power groups cannot be
   mapped.
@@ -140,6 +141,19 @@ assume a fixed resolution.
 - A plan expires at `valid_until`. After that a defined fallback behavior applies; the last setpoint
   is not held.
 - Shadow mode: instructions are computed and exposed as entities but not executed.
+- The active instruction becomes a command per device. Levels are factors of the configured rated
+  power (`akkudoktoreos.optimization.solution`):
+
+  | Mode | Grid charge | Discharge limit | PV charging | Export |
+  |---|---|---|---|---|
+  | `IDLE` | 0 | 0 | off | 0 |
+  | `NON_EXPORT` | 0 | 0 | on | 0 |
+  | `SELF_CONSUMPTION` | 0 | factor × max discharge | on | 0 |
+  | `FORCED_CHARGE` | factor × max charge | 0 | on | 0 |
+  | `GRID_SUPPORT_EXPORT` | 0 | max discharge | off | factor × max discharge |
+
+  Grid charging is capped at the inverter's `max_ac_charge_power_w`, as in EOS. A vehicle's charge
+  power is its level × max charge power. Other modes or factors outside 0–1 give no command.
 - Hardware protection remains authoritative; the integration does not replace it.
 
 ## Polling

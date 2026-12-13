@@ -12,7 +12,7 @@ from homeassistant.components.sensor import (
     SensorEntity,
     SensorEntityDescription,
 )
-from homeassistant.const import PERCENTAGE, EntityCategory
+from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfPower
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
@@ -20,6 +20,7 @@ from homeassistant.util import dt as dt_util
 from eos_client import Instruction
 
 from . import EosConfigEntry
+from .commands import BatteryCommand, VehicleCommand, battery_command, vehicle_command
 from .coordinator import DeviceKind, EosCoordinator, EosData
 from .entity import EosDeviceEntity, EosEntity
 
@@ -187,6 +188,43 @@ DEVICE_SENSORS: tuple[EosDeviceSensorDescription, ...] = (
 )
 
 
+type CommandFn[T] = Callable[[EosData, datetime], T | None]
+
+
+@dataclass(frozen=True, kw_only=True)
+class EosCommandSensorDescription[T](SensorEntityDescription):
+    value_fn: Callable[[T], float]
+    device_class: SensorDeviceClass | None = SensorDeviceClass.POWER
+    native_unit_of_measurement: str | None = UnitOfPower.WATT
+
+
+BATTERY_COMMAND_SENSORS: tuple[EosCommandSensorDescription[BatteryCommand], ...] = (
+    EosCommandSensorDescription(
+        key="planned_grid_charge_power",
+        translation_key="planned_grid_charge_power",
+        value_fn=lambda command: command.grid_charge_power_w,
+    ),
+    EosCommandSensorDescription(
+        key="planned_discharge_limit",
+        translation_key="planned_discharge_limit",
+        value_fn=lambda command: command.discharge_limit_w,
+    ),
+    EosCommandSensorDescription(
+        key="planned_export_power",
+        translation_key="planned_export_power",
+        value_fn=lambda command: command.export_power_w,
+    ),
+)
+
+VEHICLE_COMMAND_SENSORS: tuple[EosCommandSensorDescription[VehicleCommand], ...] = (
+    EosCommandSensorDescription(
+        key="planned_charge_power",
+        translation_key="planned_charge_power",
+        value_fn=lambda command: command.charge_power_w,
+    ),
+)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: EosConfigEntry,
@@ -207,6 +245,38 @@ async def async_setup_entry(
                 if description.kinds is None or kind in description.kinds
             ),
             config_subentry_id=device.subentry_id,
+        )
+    for battery in site.batteries:
+        async_add_entities(
+            (
+                EosCommandSensor(
+                    coordinator,
+                    battery.device_id,
+                    battery.name,
+                    DeviceKind.BATTERY,
+                    description,
+                    lambda data, now, battery=battery: battery_command(
+                        data.plan, site, battery, now
+                    ),
+                )
+                for description in BATTERY_COMMAND_SENSORS
+            ),
+            config_subentry_id=battery.subentry_id,
+        )
+    for vehicle in site.vehicles:
+        async_add_entities(
+            (
+                EosCommandSensor(
+                    coordinator,
+                    vehicle.device_id,
+                    vehicle.name,
+                    DeviceKind.VEHICLE,
+                    description,
+                    lambda data, now, vehicle=vehicle: vehicle_command(data.plan, vehicle, now),
+                )
+                for description in VEHICLE_COMMAND_SENSORS
+            ),
+            config_subentry_id=vehicle.subentry_id,
         )
 
 
@@ -286,3 +356,27 @@ class EosDeviceSensor(EosDeviceEntity, SensorEntity):
         return self.entity_description.attrs_fn(
             self.coordinator.data, self.device_id, dt_util.now()
         )
+
+
+class EosCommandSensor[T](EosDeviceEntity, SensorEntity):
+    """A setpoint of the command the active plan gives a device."""
+
+    entity_description: EosCommandSensorDescription[T]
+
+    def __init__(
+        self,
+        coordinator: EosCoordinator,
+        device_id: str,
+        name: str,
+        kind: DeviceKind,
+        description: EosCommandSensorDescription[T],
+        command_fn: CommandFn[T],
+    ) -> None:
+        super().__init__(coordinator, device_id, name, kind, description.key)
+        self.entity_description = description
+        self._command_fn = command_fn
+
+    @property
+    def native_value(self) -> float | None:
+        command = self._command_fn(self.coordinator.data, dt_util.now())
+        return None if command is None else self.entity_description.value_fn(command)

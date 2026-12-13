@@ -148,6 +148,9 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "planned_pv_charging": { "name": "Planned PV charging" }
+    },
     "button": {
       "optimize": { "name": "Optimize now" }
     },
@@ -164,7 +167,11 @@
       "operation_mode": { "name": "Operation mode" },
       "operation_mode_factor": { "name": "Operation mode factor" },
       "planned_soc": { "name": "Planned state of charge" },
-      "next_change": { "name": "Next change" }
+      "next_change": { "name": "Next change" },
+      "planned_grid_charge_power": { "name": "Planned grid charge power" },
+      "planned_discharge_limit": { "name": "Planned discharge limit" },
+      "planned_export_power": { "name": "Planned export power" },
+      "planned_charge_power": { "name": "Planned charge power" }
     }
   }
 }
