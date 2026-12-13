@@ -15,8 +15,13 @@ from .const import (
     CONF_CONNECTED_ENTITY,
     CONF_CURRENT_SETPOINT_ENTITY,
     CONF_DEVICE_ID,
+    CONF_DISCHARGE_ENABLE_ENTITY,
+    CONF_DISCHARGE_LIMIT_ENTITY,
     CONF_ENABLE_ENTITY,
     CONF_EXPORT_LIMIT_W,
+    CONF_EXPORT_POWER_ENTITY,
+    CONF_FALLBACK,
+    CONF_GRID_CHARGE_POWER_ENTITY,
     CONF_GRID_EXPORT_ENTITY,
     CONF_GRID_IMPORT_ENTITY,
     CONF_IMPORT_LIMIT_W,
@@ -33,6 +38,7 @@ from .const import (
     CONF_PHASES,
     CONF_PLUGGED_ENTITY,
     CONF_POWER_SETPOINT_ENTITY,
+    CONF_PV_CHARGE_ENABLE_ENTITY,
     CONF_PV_ENERGY_ENTITY,
     CONF_SOC_ENTITY,
     CONF_VEHICLE,
@@ -76,6 +82,11 @@ class Battery:
     min_soc: float
     max_soc: float
     soc_entity: str | None
+    grid_charge_power_entity: str | None = None
+    discharge_limit_entity: str | None = None
+    discharge_enable_entity: str | None = None
+    pv_charge_enable_entity: str | None = None
+    export_power_entity: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,6 +98,11 @@ class Vehicle:
     max_charge_power_w: float
     soc_entity: str | None = None
     plugged_entity: str | None = None
+
+
+class Fallback(StrEnum):
+    STOP = "stop"
+    MAX = "max"
 
 
 class Phases(StrEnum):
@@ -104,6 +120,7 @@ class Wallbox:
     phases: Phases
     min_current_a: int
     max_current_a: int
+    fallback: Fallback = Fallback.STOP
     connected_entity: str | None = None
     charging_power_entity: str | None = None
     current_setpoint_entity: str | None = None
@@ -185,15 +202,24 @@ class Site:
                     battery.device_id,
                     battery.inverter_id,
                 )
-        battery_of = {b.inverter_id: b.device_id for b in batteries}
+        battery_of = {b.inverter_id: b for b in batteries}
+
+        def ac_charge_limit(inverter: Inverter) -> float | None:
+            battery = battery_of.get(inverter.device_id)
+            if battery is not None and battery.grid_charge_power_entity is None:
+                return 0.0
+            return inverter.max_ac_charge_power_w
+
         return {
             "inverters": {
                 inverter.device_id: {
                     "device_id": inverter.device_id,
-                    "battery_id": battery_of.get(inverter.device_id),
+                    "battery_id": battery.device_id
+                    if (battery := battery_of.get(inverter.device_id))
+                    else None,
                     "profile_adjustment": {
                         "nominal_power_w": inverter.nominal_power_w,
-                        "max_ac_charge_power_w": inverter.max_ac_charge_power_w,
+                        "max_ac_charge_power_w": ac_charge_limit(inverter),
                     },
                 }
                 for inverter in self.inverters
@@ -203,6 +229,9 @@ class Site:
                     "device_id": battery.device_id,
                     "min_soc_percentage": battery.min_soc,
                     "max_soc_percentage": battery.max_soc,
+                    "adapter_supports_discharge_limit": battery.discharge_limit_entity is not None,
+                    "pv_charge_switchable": battery.pv_charge_enable_entity is not None,
+                    "grid_export_rates": None if battery.export_power_entity else [],
                     "profile_adjustment": {
                         "nominal_capacity_wh": battery.capacity_wh,
                         "max_charge_power_w": battery.max_charge_power_w,
@@ -274,6 +303,11 @@ def build_site(entry: ConfigEntry) -> Site:
                     min_soc=float(data.get(CONF_MIN_SOC, 0)),
                     max_soc=float(data.get(CONF_MAX_SOC, 100)),
                     soc_entity=data.get(CONF_SOC_ENTITY),
+                    grid_charge_power_entity=data.get(CONF_GRID_CHARGE_POWER_ENTITY),
+                    discharge_limit_entity=data.get(CONF_DISCHARGE_LIMIT_ENTITY),
+                    discharge_enable_entity=data.get(CONF_DISCHARGE_ENABLE_ENTITY),
+                    pv_charge_enable_entity=data.get(CONF_PV_CHARGE_ENABLE_ENTITY),
+                    export_power_entity=data.get(CONF_EXPORT_POWER_ENTITY),
                 )
             )
         elif subentry.subentry_type == SUBENTRY_VEHICLE:
@@ -298,6 +332,7 @@ def build_site(entry: ConfigEntry) -> Site:
                     phases=Phases(data[CONF_PHASES]),
                     min_current_a=int(data[CONF_MIN_CURRENT_A]),
                     max_current_a=int(data[CONF_MAX_CURRENT_A]),
+                    fallback=Fallback(data.get(CONF_FALLBACK, Fallback.STOP)),
                     connected_entity=data.get(CONF_CONNECTED_ENTITY),
                     charging_power_entity=data.get(CONF_CHARGING_POWER_ENTITY),
                     current_setpoint_entity=data.get(CONF_CURRENT_SETPOINT_ENTITY),

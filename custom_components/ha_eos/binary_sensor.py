@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime
+from typing import Any
 
 from homeassistant.components.binary_sensor import BinarySensorEntity
+from homeassistant.components.binary_sensor.const import BinarySensorDeviceClass
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
@@ -13,7 +15,8 @@ from homeassistant.util import dt as dt_util
 from . import EosConfigEntry
 from .commands import battery_command, wallbox_command
 from .coordinator import DeviceKind, EosCoordinator, EosData
-from .entity import EosDeviceEntity
+from .entity import EosDeviceEntity, EosEntity
+from .executor import EosExecutor
 from .site import Battery, Wallbox
 
 PARALLEL_UPDATES = 0
@@ -26,6 +29,7 @@ async def async_setup_entry(
 ) -> None:
     coordinator = entry.runtime_data.coordinator
     site = entry.runtime_data.site
+    async_add_entities([EosFallbackSensor(coordinator, entry.runtime_data.executor)])
 
     for battery in site.batteries:
 
@@ -86,3 +90,30 @@ class EosCommandBinarySensor(EosDeviceEntity, BinarySensorEntity):
     @property
     def is_on(self) -> bool | None:
         return self._value_fn(self.coordinator.data, dt_util.now())
+
+
+class EosFallbackSensor(EosEntity, BinarySensorEntity):
+    """On while a controlled device runs its fallback because no valid command exists."""
+
+    _attr_translation_key = "fallback_active"
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+
+    def __init__(self, coordinator: EosCoordinator, executor: EosExecutor) -> None:
+        super().__init__(coordinator, "fallback_active")
+        self._executor = executor
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(self._executor.async_add_listener(self.async_write_ha_state))
+
+    @property
+    def is_on(self) -> bool:
+        return bool(self._executor.fallback)
+
+    @property
+    def extra_state_attributes(self) -> Mapping[str, Any]:
+        return {"devices": sorted(self._executor.fallback)}

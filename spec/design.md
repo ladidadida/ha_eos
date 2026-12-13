@@ -104,7 +104,7 @@ Errors come as RFC 7807 problem details (`title`, `detail`); unknown routes retu
 | Grid | Grid power, import and export meters | — |
 | PV | Production power, production meter | — |
 | Household | Consumption meter | — |
-| Battery | SoC, power | Operation mode, charge/discharge power or limit |
+| Battery | SoC | Grid charge power, discharge limit, discharge enable, PV charge enable, export power |
 | Vehicle | SoC, plugged in | — |
 | Wallbox | Connection state, charging power | Charging current and/or power setpoint, charge enable |
 
@@ -149,7 +149,8 @@ assume a fixed resolution.
 - Invalid or unsupported instructions are not executed.
 - A plan expires at `valid_until`. After that a defined fallback behavior applies; the last setpoint
   is not held.
-- Shadow mode: instructions are computed and exposed as entities but not executed.
+- Shadow mode: instructions are computed and exposed as entities but not executed. Each battery and
+  wallbox has a `Control` switch (restored, off by default); off is shadow mode.
 - The active instruction becomes a command per device. Levels are factors of the configured rated
   power (`akkudoktoreos.optimization.solution`):
 
@@ -168,6 +169,25 @@ assume a fixed resolution.
   the whole amperes that do not exceed the power, within its current range; level 1 is the maximum
   current. A current setpoint, a power setpoint or both are configured; automatic phase switching
   is left to the wallbox and needs a power setpoint.
+- EOS plans only what the configured actuators can execute: without a grid charge setpoint the
+  inverter's `max_ac_charge_power_w` is written as 0, without a discharge limit setpoint
+  `adapter_supports_discharge_limit` is false, without a PV charge switch `pv_charge_switchable`
+  is false and without an export setpoint `grid_export_rates` is empty. Holding the battery
+  (discharge 0) cannot be switched off in EOS; it needs a discharge limit or enable actuator.
+- Actuators are HA entities only: `number`/`input_number` for setpoints, `switch`/`input_boolean`
+  for enables. Vendor logic lives in HA template entities or helpers, not in the integration.
+- Execution runs after every coordinator update (every minute; a slot change is applied up to a
+  minute late) and when control is switched on. A value is written only when the entity's state
+  differs (numbers: by more than half a step), converted to the entity's power unit, rounded to its
+  step and capped at its maximum. A value below the entity's minimum or an unavailable entity is
+  skipped with a warning. Switching control off leaves the last values in place.
+- A wallbox without enable switch is stopped with setpoint 0.
+- Fallback while a controlled device has no valid command (no plan, plan expired, unsupported
+  instruction): batteries self-consume (no grid charging, full discharge, PV charging, no export);
+  each wallbox stops or charges at maximum current, as chosen in its configuration. While any
+  device falls back, the hub's `Fallback active` problem sensor is on and a repair issue names
+  the devices; both clear with the next valid plan. An unreachable EOS alone does not cause a
+  fallback: the last plan stays valid until `valid_until`.
 - Hardware protection remains authoritative; the integration does not replace it.
 
 ## Polling

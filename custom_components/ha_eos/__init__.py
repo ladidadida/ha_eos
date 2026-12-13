@@ -10,22 +10,30 @@ from homeassistant.const import CONF_URL, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from eos_client import EosClient, EosError, EosUnsupportedVersionError
 
 from .const import CONF_RUN_INTERVAL_MIN, DEFAULT_RUN_INTERVAL_MIN, DOMAIN
 from .coordinator import EosCoordinator
+from .executor import ISSUE_FALLBACK, EosExecutor
 from .runner import EosRunner
 from .site import Site, build_site
 
-PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SENSOR]
+PLATFORMS: list[Platform] = [
+    Platform.BINARY_SENSOR,
+    Platform.BUTTON,
+    Platform.SENSOR,
+    Platform.SWITCH,
+]
 
 
 @dataclass(slots=True)
 class EosRuntimeData:
     coordinator: EosCoordinator
     runner: EosRunner
+    executor: EosExecutor
     site: Site
 
 
@@ -61,12 +69,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: EosConfigEntry) -> bool:
         configuration_url=entry.data[CONF_URL],
     )
     coordinator.hub_device_id = hub.id
-    entry.runtime_data = EosRuntimeData(coordinator, runner, site)
+    executor = EosExecutor(hass, coordinator, site)
+    entry.runtime_data = EosRuntimeData(coordinator, runner, executor, site)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     runner.async_start()
     entry.async_on_unload(runner.async_stop)
+    entry.async_on_unload(coordinator.async_add_listener(executor.async_schedule))
     entry.async_create_background_task(hass, runner.async_run("setup"), "ha_eos initial run")
     return True
 
@@ -76,4 +86,5 @@ async def _async_update_listener(hass: HomeAssistant, entry: EosConfigEntry) -> 
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: EosConfigEntry) -> bool:
+    ir.async_delete_issue(hass, DOMAIN, ISSUE_FALLBACK)
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

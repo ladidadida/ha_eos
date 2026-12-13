@@ -14,6 +14,13 @@ URL = "http://eos.local:8503"
 NOW = "2026-12-12T22:40:00+01:00"
 
 SOC_BAT1 = "sensor.bat1_soc"
+BAT1_GRID_CHARGE = "number.bat1_grid_charge_power"
+BAT1_DISCHARGE_LIMIT = "number.bat1_discharge_limit"
+BAT1_DISCHARGE_ENABLE = "input_boolean.bat1_discharge"
+BAT1_PV_CHARGE = "input_boolean.bat1_pv_charge"
+BAT1_EXPORT = "number.bat1_export_power"
+WB1_CURRENT = "number.wb1_current"
+WB1_ENABLE = "input_boolean.wb1_charging"
 SOC_EV1 = "sensor.ev1_soc"
 PLUG_EV1 = "binary_sensor.ev1_plugged"
 CONNECTED_WB1 = "binary_sensor.wb1_connected"
@@ -46,6 +53,11 @@ SUBENTRIES: list[ConfigSubentryData] = [
             "min_soc": 5,
             "max_soc": 100,
             "soc_entity": SOC_BAT1,
+            "grid_charge_power_entity": BAT1_GRID_CHARGE,
+            "discharge_limit_entity": BAT1_DISCHARGE_LIMIT,
+            "discharge_enable_entity": BAT1_DISCHARGE_ENABLE,
+            "pv_charge_enable_entity": BAT1_PV_CHARGE,
+            "export_power_entity": BAT1_EXPORT,
         },
     ),
     ConfigSubentryData(
@@ -88,10 +100,12 @@ SUBENTRIES: list[ConfigSubentryData] = [
             "device_id": "wb1",
             "vehicle": "ev1",
             "connected_entity": CONNECTED_WB1,
-            "current_setpoint_entity": "number.wb1_current",
+            "current_setpoint_entity": WB1_CURRENT,
+            "enable_entity": WB1_ENABLE,
             "phases": "3",
             "min_current_a": 6,
             "max_current_a": 16,
+            "fallback": "stop",
         },
     ),
 ]

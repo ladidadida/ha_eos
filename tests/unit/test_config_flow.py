@@ -170,6 +170,7 @@ async def test_add_wallbox(
         "phases": "auto",
         "min_current_a": 6,
         "max_current_a": 16,
+        "fallback": "max",
     }
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], wallbox)
     assert result["errors"] == {"base": "no_setpoint"}

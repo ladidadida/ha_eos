@@ -24,8 +24,8 @@
 
 - [x] Shadow mode: show planned actuator commands
 - [x] Wallbox subentry (vehicle assignment, actuators)
-- [ ] Battery and wallbox control
-- [ ] Validation, plan expiry, fallback
+- [x] Battery and wallbox control
+- [x] Validation, plan expiry, fallback
 
 ## Phase 4 – Operation
 
@@ -41,4 +41,5 @@
 - Historical import from the HA recorder
 - Dynamic vehicle ↔ wallbox assignment (e.g. RFID tag)
 - Phase switching controlled by the integration
+- Apply instructions exactly at slot boundaries
 - Additional operating modes (instant charging, PV surplus only, manual override)

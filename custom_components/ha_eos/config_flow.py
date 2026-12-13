@@ -54,8 +54,13 @@ from .const import (
     CONF_CONNECTED_ENTITY,
     CONF_CURRENT_SETPOINT_ENTITY,
     CONF_DEVICE_ID,
+    CONF_DISCHARGE_ENABLE_ENTITY,
+    CONF_DISCHARGE_LIMIT_ENTITY,
     CONF_ENABLE_ENTITY,
     CONF_EXPORT_LIMIT_W,
+    CONF_EXPORT_POWER_ENTITY,
+    CONF_FALLBACK,
+    CONF_GRID_CHARGE_POWER_ENTITY,
     CONF_GRID_EXPORT_ENTITY,
     CONF_GRID_IMPORT_ENTITY,
     CONF_IMPORT_LIMIT_W,
@@ -72,6 +77,7 @@ from .const import (
     CONF_PHASES,
     CONF_PLUGGED_ENTITY,
     CONF_POWER_SETPOINT_ENTITY,
+    CONF_PV_CHARGE_ENABLE_ENTITY,
     CONF_PV_ENERGY_ENTITY,
     CONF_RUN_INTERVAL_MIN,
     CONF_SOC_ENTITY,
@@ -87,7 +93,7 @@ from .const import (
     SUBENTRY_VEHICLE,
     SUBENTRY_WALLBOX,
 )
-from .site import Phases
+from .site import Fallback, Phases
 
 URL_SCHEMA = probatio.Schema(
     {probatio.Required(CONF_URL): TextSelector(TextSelectorConfig(type=TextSelectorType.URL))}
@@ -338,6 +344,11 @@ class BatterySubentryFlow(_DeviceSubentryFlow):
             probatio.Required(CONF_MIN_SOC, default=0): _percent(),
             probatio.Required(CONF_MAX_SOC, default=100): _percent(),
             probatio.Required(CONF_SOC_ENTITY): _sensor(SensorDeviceClass.BATTERY),
+            probatio.Optional(CONF_GRID_CHARGE_POWER_ENTITY): SETPOINT_SELECTOR,
+            probatio.Optional(CONF_DISCHARGE_LIMIT_ENTITY): SETPOINT_SELECTOR,
+            probatio.Optional(CONF_DISCHARGE_ENABLE_ENTITY): SWITCH_SELECTOR,
+            probatio.Optional(CONF_PV_CHARGE_ENABLE_ENTITY): SWITCH_SELECTOR,
+            probatio.Optional(CONF_EXPORT_POWER_ENTITY): SETPOINT_SELECTOR,
         }
 
 
@@ -403,4 +414,11 @@ class WallboxSubentryFlow(_DeviceSubentryFlow):
             ),
             probatio.Required(CONF_MIN_CURRENT_A, default=DEFAULT_MIN_CURRENT_A): _amperes(),
             probatio.Required(CONF_MAX_CURRENT_A, default=DEFAULT_MAX_CURRENT_A): _amperes(),
+            probatio.Required(CONF_FALLBACK): SelectSelector(
+                SelectSelectorConfig(
+                    options=[f.value for f in Fallback],
+                    translation_key=CONF_FALLBACK,
+                    mode=SelectSelectorMode.LIST,
+                )
+            ),
         }

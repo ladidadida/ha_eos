@@ -87,7 +87,19 @@
             "max_discharge_power_w": "Maximum discharging power",
             "min_soc": "Minimum state of charge",
             "max_soc": "Maximum state of charge",
-            "soc_entity": "State of charge sensor"
+            "soc_entity": "State of charge sensor",
+            "grid_charge_power_entity": "Grid charging power setpoint",
+            "discharge_limit_entity": "Discharge power limit",
+            "discharge_enable_entity": "Discharging enabled switch",
+            "pv_charge_enable_entity": "PV charging enabled switch",
+            "export_power_entity": "Grid export power setpoint"
+          },
+          "data_description": {
+            "grid_charge_power_entity": "Number entity taking the grid charging power. Without it EOS plans no grid charging.",
+            "discharge_limit_entity": "Number entity taking the maximum discharge power. Without it EOS only allows or forbids discharging.",
+            "discharge_enable_entity": "Switch allowing discharging.",
+            "pv_charge_enable_entity": "Switch allowing charging from PV surplus. Without it PV charging stays on.",
+            "export_power_entity": "Number entity taking the battery's grid export power. Without it EOS plans no battery export."
           }
         },
         "reconfigure": {
@@ -99,7 +111,19 @@
             "max_discharge_power_w": "Maximum discharging power",
             "min_soc": "Minimum state of charge",
             "max_soc": "Maximum state of charge",
-            "soc_entity": "State of charge sensor"
+            "soc_entity": "State of charge sensor",
+            "grid_charge_power_entity": "Grid charging power setpoint",
+            "discharge_limit_entity": "Discharge power limit",
+            "discharge_enable_entity": "Discharging enabled switch",
+            "pv_charge_enable_entity": "PV charging enabled switch",
+            "export_power_entity": "Grid export power setpoint"
+          },
+          "data_description": {
+            "grid_charge_power_entity": "Number entity taking the grid charging power. Without it EOS plans no grid charging.",
+            "discharge_limit_entity": "Number entity taking the maximum discharge power. Without it EOS only allows or forbids discharging.",
+            "discharge_enable_entity": "Switch allowing discharging.",
+            "pv_charge_enable_entity": "Switch allowing charging from PV surplus. Without it PV charging stays on.",
+            "export_power_entity": "Number entity taking the battery's grid export power. Without it EOS plans no battery export."
           }
         }
       },
@@ -162,7 +186,8 @@
             "enable_entity": "Charging enabled switch",
             "phases": "Phases",
             "min_current_a": "Minimum charging current",
-            "max_current_a": "Maximum charging current"
+            "max_current_a": "Maximum charging current",
+            "fallback": "Without a valid plan"
           },
           "data_description": {
             "vehicle": "The vehicle charged at this wallbox. Each vehicle can have one wallbox.",
@@ -170,7 +195,8 @@
             "current_setpoint_entity": "Number entity taking the charging current in A.",
             "power_setpoint_entity": "Number entity taking the charging power in W. Required for automatic phase switching.",
             "enable_entity": "Switch that starts and stops charging.",
-            "phases": "Automatic: the wallbox switches between 1 and 3 phases itself, following the power setpoint."
+            "phases": "Automatic: the wallbox switches between 1 and 3 phases itself, following the power setpoint.",
+            "fallback": "What the wallbox does while it is controlled and no valid plan exists, e.g. EOS is unreachable until the plan expires."
           }
         },
         "reconfigure": {
@@ -184,7 +210,8 @@
             "enable_entity": "Charging enabled switch",
             "phases": "Phases",
             "min_current_a": "Minimum charging current",
-            "max_current_a": "Maximum charging current"
+            "max_current_a": "Maximum charging current",
+            "fallback": "Without a valid plan"
           },
           "data_description": {
             "vehicle": "The vehicle charged at this wallbox. Each vehicle can have one wallbox.",
@@ -192,7 +219,8 @@
             "current_setpoint_entity": "Number entity taking the charging current in A.",
             "power_setpoint_entity": "Number entity taking the charging power in W. Required for automatic phase switching.",
             "enable_entity": "Switch that starts and stops charging.",
-            "phases": "Automatic: the wallbox switches between 1 and 3 phases itself, following the power setpoint."
+            "phases": "Automatic: the wallbox switches between 1 and 3 phases itself, following the power setpoint.",
+            "fallback": "What the wallbox does while it is controlled and no valid plan exists, e.g. EOS is unreachable until the plan expires."
           }
         }
       },
@@ -210,6 +238,12 @@
     }
   },
   "selector": {
+    "fallback": {
+      "options": {
+        "stop": "Stop charging",
+        "max": "Charge at maximum current"
+      }
+    },
     "phases": {
       "options": {
         "1": "1 phase",
@@ -221,10 +255,14 @@
   "entity": {
     "binary_sensor": {
       "planned_pv_charging": { "name": "Planned PV charging" },
-      "planned_charging": { "name": "Planned charging" }
+      "planned_charging": { "name": "Planned charging" },
+      "fallback_active": { "name": "Fallback active" }
     },
     "button": {
       "optimize": { "name": "Optimize now" }
+    },
+    "switch": {
+      "control": { "name": "Control" }
     },
     "sensor": {
       "last_optimization": { "name": "Last optimization" },
@@ -246,6 +284,12 @@
       "planned_charge_power": { "name": "Planned charge power" },
       "planned_charging_current": { "name": "Planned charging current" },
       "planned_phases": { "name": "Planned phases" }
+    }
+  },
+  "issues": {
+    "fallback_active": {
+      "title": "EOS plan missing, devices in fallback",
+      "description": "There is no valid EOS plan for {devices}. They run their fallback until a new plan arrives: batteries self-consume, wallboxes follow their fallback setting. Check that EOS is reachable and optimization runs succeed."
     }
   }
 }

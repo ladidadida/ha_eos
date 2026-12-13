@@ -1,0 +1,184 @@
+from __future__ import annotations
+
+from dataclasses import replace
+from datetime import timedelta
+
+import pytest
+from freezegun.api import FrozenDateTimeFactory
+from homeassistant.const import ATTR_ENTITY_ID, ATTR_UNIT_OF_MEASUREMENT, STATE_UNAVAILABLE
+from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+    async_mock_service,
+)
+
+from custom_components.ha_eos.commands import WallboxCommand
+from custom_components.ha_eos.const import DOMAIN
+from custom_components.ha_eos.executor import (
+    ISSUE_FALLBACK,
+    Target,
+    _number_value,
+    wallbox_fallback,
+    wallbox_targets,
+)
+from custom_components.ha_eos.site import Fallback, build_site
+from tests.common import (
+    BAT1_DISCHARGE_ENABLE,
+    BAT1_DISCHARGE_LIMIT,
+    BAT1_EXPORT,
+    BAT1_GRID_CHARGE,
+    BAT1_PV_CHARGE,
+    NOW,
+    WB1_CURRENT,
+    WB1_ENABLE,
+    MockEos,
+    load_fixture,
+)
+
+
+def number(unit: str, high: float, step: float = 1, low: float = 0) -> dict[str, object]:
+    return {ATTR_UNIT_OF_MEASUREMENT: unit, "min": low, "max": high, "step": step}
+
+
+class Services:
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.set_value = async_mock_service(hass, "number", "set_value")
+        self.turn_on = async_mock_service(hass, "input_boolean", "turn_on")
+        self.turn_off = async_mock_service(hass, "input_boolean", "turn_off")
+
+    def values(self) -> dict[str, float]:
+        return {c.data[ATTR_ENTITY_ID]: c.data["value"] for c in self.set_value}
+
+    @staticmethod
+    def entities(calls: list[ServiceCall]) -> set[str]:
+        return {c.data[ATTR_ENTITY_ID] for c in calls}
+
+
+@pytest.fixture
+async def services(
+    hass: HomeAssistant,
+    mock_eos: MockEos,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> Services:
+    freezer.move_to(NOW)
+    hass.states.async_set(BAT1_GRID_CHARGE, "100", number("W", 10000))
+    hass.states.async_set(BAT1_DISCHARGE_LIMIT, "0", number("kW", 10, 0.1))
+    hass.states.async_set(BAT1_DISCHARGE_ENABLE, "off")
+    hass.states.async_set(BAT1_PV_CHARGE, "on")
+    hass.states.async_set(BAT1_EXPORT, "0", number("W", 10000))
+    hass.states.async_set(WB1_CURRENT, "6", number("A", 16, low=6))
+    hass.states.async_set(WB1_ENABLE, "off")
+    mocked = Services(hass)
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    return mocked
+
+
+async def control(hass: HomeAssistant, entry: MockConfigEntry, device_id: str) -> None:
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "switch", DOMAIN, f"{entry.entry_id}_{device_id}_control"
+    )
+    assert entity_id is not None
+    await hass.services.async_call("switch", "turn_on", {ATTR_ENTITY_ID: entity_id}, blocking=True)
+    await hass.async_block_till_done()
+
+
+def fallback_state(hass: HomeAssistant, entry: MockConfigEntry) -> str:
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "binary_sensor", DOMAIN, f"{entry.entry_id}_fallback_active"
+    )
+    assert entity_id is not None
+    state = hass.states.get(entity_id)
+    assert state is not None
+    return state.state
+
+
+async def test_shadow_mode_writes_nothing(
+    hass: HomeAssistant, services: Services, config_entry: MockConfigEntry
+) -> None:
+    async_fire_time_changed(hass, dt_util.now() + timedelta(minutes=1))
+    await hass.async_block_till_done()
+    assert not services.set_value and not services.turn_on and not services.turn_off
+
+
+async def test_control_writes_changed_values(
+    hass: HomeAssistant, services: Services, config_entry: MockConfigEntry
+) -> None:
+    await control(hass, config_entry, "bat1")
+    await control(hass, config_entry, "wb1")
+    # bat1 self-consumes at full discharge, ev1 charges at its maximum.
+    assert services.values() == {
+        BAT1_GRID_CHARGE: 0,
+        BAT1_DISCHARGE_LIMIT: pytest.approx(5.0),
+        WB1_CURRENT: 16,
+    }
+    assert Services.entities(services.turn_on) == {BAT1_DISCHARGE_ENABLE, WB1_ENABLE}
+    assert not services.turn_off
+    assert fallback_state(hass, config_entry) == "off"
+
+
+async def test_expired_plan_falls_back(
+    hass: HomeAssistant,
+    services: Services,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await control(hass, config_entry, "bat1")
+    await control(hass, config_entry, "wb1")
+    hass.states.async_set(WB1_ENABLE, "on")
+    valid_until = dt_util.parse_datetime(load_fixture("plan")["valid_until"])
+    assert valid_until is not None
+    freezer.move_to(valid_until + timedelta(minutes=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    assert Services.entities(services.turn_off) == {WB1_ENABLE}
+    assert fallback_state(hass, config_entry) == "on"
+    issue = ir.async_get(hass).async_get_issue(DOMAIN, ISSUE_FALLBACK)
+    assert issue is not None
+    assert issue.translation_placeholders == {"devices": "bat1, wb1"}
+
+
+async def test_unavailable_actuator_is_skipped(
+    hass: HomeAssistant, services: Services, config_entry: MockConfigEntry
+) -> None:
+    hass.states.async_set(BAT1_GRID_CHARGE, STATE_UNAVAILABLE)
+    await control(hass, config_entry, "bat1")
+    assert BAT1_GRID_CHARGE not in services.values()
+    assert BAT1_DISCHARGE_LIMIT in services.values()
+
+
+def test_wallbox_targets_without_enable_switch(config_entry: MockConfigEntry) -> None:
+    wallbox = replace(build_site(config_entry).wallboxes[0], enable_entity=None)
+    assert wallbox_targets(wallbox, WallboxCommand(False, 0.0)) == [Target(WB1_CURRENT, 0.0)]
+    with_switch = replace(wallbox, enable_entity=WB1_ENABLE)
+    assert wallbox_targets(with_switch, WallboxCommand(False, 0.0)) == [Target(WB1_ENABLE, False)]
+
+
+def test_wallbox_fallback(config_entry: MockConfigEntry) -> None:
+    wallbox = build_site(config_entry).wallboxes[0]
+    assert wallbox_fallback(wallbox) == WallboxCommand(False, 0.0)
+    charge = wallbox_fallback(replace(wallbox, fallback=Fallback.MAX))
+    assert (charge.enabled, charge.phases, charge.current_a) == (True, 3, 16)
+
+
+@pytest.mark.parametrize(
+    ("value", "unit", "attributes", "expected"),
+    [
+        (5000.0, "W", number("kW", 10, 0.1), 5.0),
+        (1234.0, "W", number("W", 10000, 100), 1200.0),
+        (20000.0, "W", number("W", 10000), 10000.0),
+        (0.0, None, number("A", 16, low=6), None),
+        (100.0, "W", number("A", 16), None),
+    ],
+)
+def test_number_value(
+    value: float, unit: str | None, attributes: dict[str, object], expected: float | None
+) -> None:
+    assert _number_value(Target("number.x", value, unit), attributes) == expected

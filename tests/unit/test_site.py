@@ -37,6 +37,9 @@ def test_eos_devices(config_entry: MockConfigEntry) -> None:
         "device_id": "bat1",
         "min_soc_percentage": 5,
         "max_soc_percentage": 100,
+        "adapter_supports_discharge_limit": True,
+        "pv_charge_switchable": True,
+        "grid_export_rates": None,
         "profile_adjustment": {
             "nominal_capacity_wh": 10000,
             "max_charge_power_w": 5000,
@@ -48,6 +51,16 @@ def test_eos_devices(config_entry: MockConfigEntry) -> None:
         "max_charge_power_w": 11000,
     }
     assert devices["electric_vehicles"]["ev2"]["charge_rates"] is None
+
+
+def test_battery_without_actuators_plans_self_consumption(config_entry: MockConfigEntry) -> None:
+    devices = build_site(config_entry).eos_devices()
+    bat2 = devices["batteries"]["bat2"]
+    assert bat2["adapter_supports_discharge_limit"] is False
+    assert bat2["pv_charge_switchable"] is False
+    assert bat2["grid_export_rates"] == []
+    assert devices["inverters"]["inv2"]["profile_adjustment"]["max_ac_charge_power_w"] == 0
+    assert devices["inverters"]["inv1"]["profile_adjustment"]["max_ac_charge_power_w"] is None
 
 
 def test_wallbox_sets_vehicle_charge_levels(config_entry: MockConfigEntry) -> None:
