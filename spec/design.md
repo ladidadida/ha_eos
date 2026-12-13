@@ -2,9 +2,9 @@
 
 ## Goal
 
-Native Home Assistant integration that connects Akkudoktor EOS directly via REST and replaces EVCC.
-EOS optimizes; Home Assistant provides measurements and configuration and executes the EOS schedules
-through existing HA entities. Vendor-independent: no device protocols of our own.
+EOS Bridge is a native Home Assistant integration that connects Akkudoktor EOS directly via REST
+and replaces EVCC. EOS optimizes; Home Assistant provides measurements and configuration and
+executes the EOS schedules through existing HA entities. Vendor-independent: no device protocols of our own.
 
 Multiple devices per category (batteries, vehicles, inverters, …) are a core requirement.
 

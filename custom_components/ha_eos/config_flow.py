@@ -1,4 +1,4 @@
-"""Config, options and subentry flows for the Akkudoktor EOS integration."""
+"""Config, options and subentry flows for the EOS Bridge integration."""
 
 from __future__ import annotations
 

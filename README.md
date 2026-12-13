@@ -1,6 +1,7 @@
-# ha-eos
+# EOS Bridge
 
-Home Assistant integration for [Akkudoktor EOS](https://github.com/Akkudoktor-EOS/EOS).
+Home Assistant integration for [Akkudoktor EOS](https://github.com/Akkudoktor-EOS/EOS) (domain
+`ha_eos`).
 EOS optimizes batteries, electric vehicles and other loads; the integration provides measurements
 from Home Assistant and executes the EOS schedules.
 

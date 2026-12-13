@@ -1,4 +1,4 @@
-"""Base entity for the Akkudoktor EOS integration."""
+"""Base entity for the EOS Bridge integration."""
 
 from __future__ import annotations
 

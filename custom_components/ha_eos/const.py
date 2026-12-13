@@ -1,4 +1,4 @@
-"""Constants for the Akkudoktor EOS integration."""
+"""Constants for the EOS Bridge integration."""
 
 from __future__ import annotations
 

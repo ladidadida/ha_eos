@@ -1,4 +1,4 @@
-"""The Akkudoktor EOS integration."""
+"""The EOS Bridge integration."""
 
 from __future__ import annotations
 
@@ -65,7 +65,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: EosConfigEntry) -> bool:
         config_entry_id=entry.entry_id,
         identifiers={(DOMAIN, entry.entry_id)},
         name="EOS",
-        manufacturer="Akkudoktor",
+        manufacturer="Akkudoktor-EOS",
         model="EOS",
         sw_version=coordinator.data.health.version,
         configuration_url=entry.data[CONF_URL],

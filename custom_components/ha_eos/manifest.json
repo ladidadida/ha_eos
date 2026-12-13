@@ -1,6 +1,6 @@
 {
   "domain": "ha_eos",
-  "name": "Akkudoktor EOS",
+  "name": "EOS Bridge",
   "codeowners": ["@ladidadida"],
   "config_flow": true,
   "documentation": "https://github.com/ladidadida/ha_eos",
