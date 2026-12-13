@@ -40,6 +40,9 @@
 - Graphical site editor, custom visualization
 - Historical import from the HA recorder
 - Dynamic vehicle ↔ wallbox assignment (e.g. RFID tag)
+- Charge target as energy (kWh) for vehicles without a reliable SoC: the SoC passed to EOS is the
+  energy charged since plug-in (wallbox energy meter) over the capacity, the target the energy over
+  the capacity
 - Phase switching controlled by the integration
 - Provider parameters (PV planes, tokens, fixed prices) from HA
 - Apply instructions exactly at slot boundaries
