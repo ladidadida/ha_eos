@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from datetime import datetime
 
 from eos_client import EnergyManagementPlan
 
-from .site import Battery, Site, Vehicle
+from .const import PHASE_VOLTAGE_V
+from .site import Battery, Site, Vehicle, Wallbox
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,6 +23,14 @@ class BatteryCommand:
 @dataclass(frozen=True, slots=True)
 class VehicleCommand:
     charge_power_w: float
+
+
+@dataclass(frozen=True, slots=True)
+class WallboxCommand:
+    enabled: bool
+    power_w: float
+    phases: int | None = None
+    current_a: int | None = None
 
 
 def battery_command(
@@ -44,11 +54,33 @@ def battery_command(
 
 
 def vehicle_command(
-    plan: EnergyManagementPlan | None, vehicle: Vehicle, at: datetime
+    plan: EnergyManagementPlan | None, site: Site, vehicle: Vehicle, at: datetime
 ) -> VehicleCommand | None:
     """Command in force for a vehicle; None without a valid instruction."""
     instruction = plan.active_instructions(at).get(vehicle.device_id) if plan else None
     level = instruction.vehicle_charge_level() if instruction else None
     if level is None:
         return None
-    return VehicleCommand(charge_power_w=level * vehicle.max_charge_power_w)
+    return VehicleCommand(charge_power_w=level * site.vehicle_rated_power_w(vehicle))
+
+
+def wallbox_command(
+    plan: EnergyManagementPlan | None, site: Site, wallbox: Wallbox, at: datetime
+) -> WallboxCommand | None:
+    """Charge command of the wallbox's vehicle as phases and whole amperes."""
+    vehicle = site.vehicle(wallbox.vehicle_id)
+    if vehicle is None or (command := vehicle_command(plan, site, vehicle, at)) is None:
+        return None
+    power_w = command.charge_power_w
+    if power_w <= 0:
+        return WallboxCommand(enabled=False, power_w=0.0)
+    if power_w >= site.vehicle_rated_power_w(vehicle) - 1e-6:
+        phases = max(wallbox.phase_counts)
+        return WallboxCommand(True, power_w, phases, wallbox.max_current_a)
+    single_phase_max_w = wallbox.max_current_a * PHASE_VOLTAGE_V
+    phases = max(wallbox.phase_counts)
+    if len(wallbox.phase_counts) > 1 and power_w <= single_phase_max_w:
+        phases = 1
+    current = math.floor(power_w / (phases * PHASE_VOLTAGE_V) + 1e-6)
+    current = min(max(current, wallbox.min_current_a), wallbox.max_current_a)
+    return WallboxCommand(enabled=True, power_w=power_w, phases=phases, current_a=current)

@@ -15,6 +15,7 @@ UPDATE_INTERVAL: Final = timedelta(seconds=60)
 SUBENTRY_INVERTER: Final = "inverter"
 SUBENTRY_BATTERY: Final = "battery"
 SUBENTRY_VEHICLE: Final = "vehicle"
+SUBENTRY_WALLBOX: Final = "wallbox"
 
 CONF_DEVICE_ID: Final = "device_id"
 CONF_NOMINAL_POWER_W: Final = "nominal_power_w"
@@ -28,6 +29,18 @@ CONF_MIN_SOC: Final = "min_soc"
 CONF_MAX_SOC: Final = "max_soc"
 CONF_SOC_ENTITY: Final = "soc_entity"
 CONF_PLUGGED_ENTITY: Final = "plugged_entity"
+CONF_VEHICLE: Final = "vehicle"
+CONF_CONNECTED_ENTITY: Final = "connected_entity"
+CONF_CHARGING_POWER_ENTITY: Final = "charging_power_entity"
+CONF_CURRENT_SETPOINT_ENTITY: Final = "current_setpoint_entity"
+CONF_POWER_SETPOINT_ENTITY: Final = "power_setpoint_entity"
+CONF_ENABLE_ENTITY: Final = "enable_entity"
+CONF_PHASES: Final = "phases"
+CONF_MIN_CURRENT_A: Final = "min_current_a"
+CONF_MAX_CURRENT_A: Final = "max_current_a"
+DEFAULT_MIN_CURRENT_A: Final = 6
+DEFAULT_MAX_CURRENT_A: Final = 16
+PHASE_VOLTAGE_V: Final = 230.0
 
 CONF_IMPORT_LIMIT_W: Final = "import_limit_w"
 CONF_EXPORT_LIMIT_W: Final = "export_limit_w"

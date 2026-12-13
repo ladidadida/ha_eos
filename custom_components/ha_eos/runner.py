@@ -22,7 +22,7 @@ from eos_client import EosClient, EosError
 
 from .const import LOGGER
 from .coordinator import EosCoordinator
-from .site import Site
+from .site import Site, Vehicle
 
 ENERGY_UNITS = {
     UnitOfEnergy.WATT_HOUR,
@@ -78,6 +78,20 @@ def is_plugged_in(hass: HomeAssistant, entity_id: str | None) -> bool | None:
     return state.state == STATE_ON
 
 
+def plug_entities(site: Site, vehicle: Vehicle) -> list[str]:
+    """Entities telling whether a vehicle is plugged in, the live wallbox state first."""
+    wallbox = site.wallbox_of(vehicle.device_id)
+    candidates = (wallbox.connected_entity if wallbox else None, vehicle.plugged_entity)
+    return [entity_id for entity_id in candidates if entity_id]
+
+
+def vehicle_plugged_in(hass: HomeAssistant, site: Site, vehicle: Vehicle) -> bool | None:
+    for entity_id in plug_entities(site, vehicle):
+        if (plugged := is_plugged_in(hass, entity_id)) is not None:
+            return plugged
+    return None
+
+
 def build_run_request(hass: HomeAssistant, site: Site, control_slots: int) -> dict[str, Any]:
     soc: dict[str, float] = {}
     for device in site.storages:
@@ -86,7 +100,7 @@ def build_run_request(hass: HomeAssistant, site: Site, control_slots: int) -> di
     unplugged = {
         vehicle.device_id: [False] * control_slots
         for vehicle in site.vehicles
-        if is_plugged_in(hass, vehicle.plugged_entity) is False
+        if vehicle_plugged_in(hass, site, vehicle) is False
     }
     request: dict[str, Any] = {"soc": soc}
     if unplugged:
@@ -132,7 +146,11 @@ class EosRunner:
         self._unsubscribe.append(
             async_track_time_interval(self.hass, self._async_interval, self.interval)
         )
-        plugged = {v.plugged_entity: v.device_id for v in self.site.vehicles if v.plugged_entity}
+        plugged = {
+            entity_id: v.device_id
+            for v in self.site.vehicles
+            for entity_id in plug_entities(self.site, v)
+        }
         if plugged:
 
             @callback

@@ -12,7 +12,7 @@ from homeassistant.components.sensor import (
     SensorEntity,
     SensorEntityDescription,
 )
-from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfPower
+from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfElectricCurrent, UnitOfPower
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
@@ -20,7 +20,14 @@ from homeassistant.util import dt as dt_util
 from eos_client import Instruction
 
 from . import EosConfigEntry
-from .commands import BatteryCommand, VehicleCommand, battery_command, vehicle_command
+from .commands import (
+    BatteryCommand,
+    VehicleCommand,
+    WallboxCommand,
+    battery_command,
+    vehicle_command,
+    wallbox_command,
+)
 from .coordinator import DeviceKind, EosCoordinator, EosData
 from .entity import EosDeviceEntity, EosEntity
 
@@ -193,7 +200,7 @@ type CommandFn[T] = Callable[[EosData, datetime], T | None]
 
 @dataclass(frozen=True, kw_only=True)
 class EosCommandSensorDescription[T](SensorEntityDescription):
-    value_fn: Callable[[T], float]
+    value_fn: Callable[[T], float | None]
     device_class: SensorDeviceClass | None = SensorDeviceClass.POWER
     native_unit_of_measurement: str | None = UnitOfPower.WATT
 
@@ -221,6 +228,28 @@ VEHICLE_COMMAND_SENSORS: tuple[EosCommandSensorDescription[VehicleCommand], ...]
         key="planned_charge_power",
         translation_key="planned_charge_power",
         value_fn=lambda command: command.charge_power_w,
+    ),
+)
+
+WALLBOX_COMMAND_SENSORS: tuple[EosCommandSensorDescription[WallboxCommand], ...] = (
+    EosCommandSensorDescription(
+        key="planned_charge_power",
+        translation_key="planned_charge_power",
+        value_fn=lambda command: command.power_w,
+    ),
+    EosCommandSensorDescription(
+        key="planned_charging_current",
+        translation_key="planned_charging_current",
+        device_class=SensorDeviceClass.CURRENT,
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        value_fn=lambda command: command.current_a,
+    ),
+    EosCommandSensorDescription(
+        key="planned_phases",
+        translation_key="planned_phases",
+        device_class=None,
+        native_unit_of_measurement=None,
+        value_fn=lambda command: command.phases,
     ),
 )
 
@@ -272,11 +301,30 @@ async def async_setup_entry(
                     vehicle.name,
                     DeviceKind.VEHICLE,
                     description,
-                    lambda data, now, vehicle=vehicle: vehicle_command(data.plan, vehicle, now),
+                    lambda data, now, vehicle=vehicle: vehicle_command(
+                        data.plan, site, vehicle, now
+                    ),
                 )
                 for description in VEHICLE_COMMAND_SENSORS
             ),
             config_subentry_id=vehicle.subentry_id,
+        )
+    for wallbox in site.wallboxes:
+        async_add_entities(
+            (
+                EosCommandSensor(
+                    coordinator,
+                    wallbox.device_id,
+                    wallbox.name,
+                    DeviceKind.WALLBOX,
+                    description,
+                    lambda data, now, wallbox=wallbox: wallbox_command(
+                        data.plan, site, wallbox, now
+                    ),
+                )
+                for description in WALLBOX_COMMAND_SENSORS
+            ),
+            config_subentry_id=wallbox.subentry_id,
         )
 
 

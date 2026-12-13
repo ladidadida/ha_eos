@@ -9,10 +9,12 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.ha_eos.commands import (
     BatteryCommand,
     VehicleCommand,
+    WallboxCommand,
     battery_command,
     vehicle_command,
+    wallbox_command,
 )
-from custom_components.ha_eos.site import Site, build_site
+from custom_components.ha_eos.site import Phases, Site, build_site
 from eos_client import EnergyManagementPlan
 
 AT = datetime.fromisoformat("2026-12-12T21:00:00+01:00")
@@ -71,11 +73,40 @@ def test_grid_charge_is_capped_by_the_inverter(site: Site) -> None:
 def test_no_command_without_instruction(site: Site) -> None:
     assert battery_command(None, site, site.batteries[0], AT) is None
     assert battery_command(plan(("bat2", "IDLE", 1.0)), site, site.batteries[0], AT) is None
-    assert vehicle_command(plan(("ev1", "IDLE", 1.0)), site.vehicles[0], EXPIRY) is None
+    assert vehicle_command(plan(("ev1", "IDLE", 1.0)), site, site.vehicles[0], EXPIRY) is None
 
 
 def test_vehicle_command(site: Site) -> None:
     ev1 = site.vehicles[0]
-    command = vehicle_command(plan(("ev1", "GRID_SUPPORT_IMPORT", 0.25)), ev1, AT)
+    command = vehicle_command(plan(("ev1", "GRID_SUPPORT_IMPORT", 0.25)), site, ev1, AT)
     assert command == VehicleCommand(2750)
-    assert vehicle_command(plan(("ev1", "FORCED_CHARGE", 1.0)), ev1, AT) is None
+    assert vehicle_command(plan(("ev1", "FORCED_CHARGE", 1.0)), site, ev1, AT) is None
+
+
+@pytest.mark.parametrize(
+    ("phases", "level", "expected"),
+    [
+        (Phases.THREE, 0.0, WallboxCommand(False, 0.0)),
+        (Phases.THREE, 1.0, WallboxCommand(True, 11000, 3, 16)),
+        (Phases.THREE, 4140 / 11000, WallboxCommand(True, 4140, 3, 6)),
+        (Phases.THREE, 0.1, WallboxCommand(True, 1100, 3, 6)),
+        (Phases.ONE, 2300 / 3680, WallboxCommand(True, 2300, 1, 10)),
+        (Phases.AUTO, 2300 / 11000, WallboxCommand(True, 2300, 1, 10)),
+        (Phases.AUTO, 6900 / 11000, WallboxCommand(True, 6900, 3, 10)),
+    ],
+)
+def test_wallbox_command(
+    site: Site, phases: Phases, level: float, expected: WallboxCommand
+) -> None:
+    wallbox = replace(site.wallboxes[0], phases=phases)
+    site = replace(site, wallboxes=(wallbox,))
+    mode = "GRID_SUPPORT_IMPORT" if level else "IDLE"
+    command = wallbox_command(plan(("ev1", mode, level or 1.0)), site, wallbox, AT)
+    assert command is not None
+    assert command.power_w == pytest.approx(expected.power_w)
+    assert replace(command, power_w=expected.power_w) == expected
+
+
+def test_wallbox_without_vehicle_has_no_command(site: Site) -> None:
+    wallbox = replace(site.wallboxes[0], vehicle_id="gone")
+    assert wallbox_command(plan(("ev1", "IDLE", 1.0)), site, wallbox, AT) is None

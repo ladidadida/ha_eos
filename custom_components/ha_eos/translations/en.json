@@ -145,11 +145,83 @@
         "name_in_use": "A device with this name already exists."
       },
       "abort": { "reconfigure_successful": "The electric vehicle was updated." }
+    },
+    "wallbox": {
+      "entry_type": "Wallbox",
+      "initiate_flow": { "user": "Add wallbox" },
+      "step": {
+        "user": {
+          "title": "Add wallbox",
+          "data": {
+            "name": "Name",
+            "vehicle": "Vehicle",
+            "connected_entity": "Vehicle connected",
+            "charging_power_entity": "Charging power sensor",
+            "current_setpoint_entity": "Charging current setpoint",
+            "power_setpoint_entity": "Charging power setpoint",
+            "enable_entity": "Charging enabled switch",
+            "phases": "Phases",
+            "min_current_a": "Minimum charging current",
+            "max_current_a": "Maximum charging current"
+          },
+          "data_description": {
+            "vehicle": "The vehicle charged at this wallbox. Each vehicle can have one wallbox.",
+            "connected_entity": "On while a vehicle is connected. Takes precedence over the vehicle's own plug state.",
+            "current_setpoint_entity": "Number entity taking the charging current in A.",
+            "power_setpoint_entity": "Number entity taking the charging power in W. Required for automatic phase switching.",
+            "enable_entity": "Switch that starts and stops charging.",
+            "phases": "Automatic: the wallbox switches between 1 and 3 phases itself, following the power setpoint."
+          }
+        },
+        "reconfigure": {
+          "title": "Wallbox {device_id}",
+          "data": {
+            "vehicle": "Vehicle",
+            "connected_entity": "Vehicle connected",
+            "charging_power_entity": "Charging power sensor",
+            "current_setpoint_entity": "Charging current setpoint",
+            "power_setpoint_entity": "Charging power setpoint",
+            "enable_entity": "Charging enabled switch",
+            "phases": "Phases",
+            "min_current_a": "Minimum charging current",
+            "max_current_a": "Maximum charging current"
+          },
+          "data_description": {
+            "vehicle": "The vehicle charged at this wallbox. Each vehicle can have one wallbox.",
+            "connected_entity": "On while a vehicle is connected. Takes precedence over the vehicle's own plug state.",
+            "current_setpoint_entity": "Number entity taking the charging current in A.",
+            "power_setpoint_entity": "Number entity taking the charging power in W. Required for automatic phase switching.",
+            "enable_entity": "Switch that starts and stops charging.",
+            "phases": "Automatic: the wallbox switches between 1 and 3 phases itself, following the power setpoint."
+          }
+        }
+      },
+      "error": {
+        "invalid_name": "Enter a name with letters or digits.",
+        "name_in_use": "A device with this name already exists.",
+        "min_above_max": "The minimum current must not exceed the maximum current.",
+        "no_setpoint": "Select a charging current or a charging power setpoint.",
+        "auto_phases_need_power": "Automatic phase switching needs a charging power setpoint."
+      },
+      "abort": {
+        "no_free_vehicle": "Add an electric vehicle without a wallbox first.",
+        "reconfigure_successful": "The wallbox was updated."
+      }
+    }
+  },
+  "selector": {
+    "phases": {
+      "options": {
+        "1": "1 phase",
+        "3": "3 phases",
+        "auto": "Automatic"
+      }
     }
   },
   "entity": {
     "binary_sensor": {
-      "planned_pv_charging": { "name": "Planned PV charging" }
+      "planned_pv_charging": { "name": "Planned PV charging" },
+      "planned_charging": { "name": "Planned charging" }
     },
     "button": {
       "optimize": { "name": "Optimize now" }
@@ -171,7 +243,9 @@
       "planned_grid_charge_power": { "name": "Planned grid charge power" },
       "planned_discharge_limit": { "name": "Planned discharge limit" },
       "planned_export_power": { "name": "Planned export power" },
-      "planned_charge_power": { "name": "Planned charge power" }
+      "planned_charge_power": { "name": "Planned charge power" },
+      "planned_charging_current": { "name": "Planned charging current" },
+      "planned_phases": { "name": "Planned phases" }
     }
   }
 }

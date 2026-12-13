@@ -91,6 +91,17 @@ async def test_command_sensors(hass: HomeAssistant, setup_entry: MockConfigEntry
     )
     assert pv is not None and pv.state == "on"
 
+    assert float(state(hass, setup_entry, "wb1_planned_charge_power")) == 11000
+    assert float(state(hass, setup_entry, "wb1_planned_charging_current")) == 16
+    assert float(state(hass, setup_entry, "wb1_planned_phases")) == 3
+    charging = hass.states.get(
+        er.async_get(hass).async_get_entity_id(
+            "binary_sensor", DOMAIN, f"{setup_entry.entry_id}_wb1_planned_charging"
+        )
+        or ""
+    )
+    assert charging is not None and charging.state == "on"
+
 
 async def test_devices_are_linked_to_hub(hass: HomeAssistant, setup_entry: MockConfigEntry) -> None:
     registry = dr.async_get(hass)

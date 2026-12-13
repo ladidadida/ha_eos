@@ -15,7 +15,13 @@ from homeassistant.config_entries import (
     OptionsFlow,
     SubentryFlowResult,
 )
-from homeassistant.const import CONF_NAME, CONF_URL, PERCENTAGE, UnitOfPower
+from homeassistant.const import (
+    CONF_NAME,
+    CONF_URL,
+    PERCENTAGE,
+    UnitOfElectricCurrent,
+    UnitOfPower,
+)
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
@@ -44,7 +50,11 @@ from eos_client import (
 
 from .const import (
     CONF_CAPACITY_WH,
+    CONF_CHARGING_POWER_ENTITY,
+    CONF_CONNECTED_ENTITY,
+    CONF_CURRENT_SETPOINT_ENTITY,
     CONF_DEVICE_ID,
+    CONF_ENABLE_ENTITY,
     CONF_EXPORT_LIMIT_W,
     CONF_GRID_EXPORT_ENTITY,
     CONF_GRID_IMPORT_ENTITY,
@@ -53,14 +63,21 @@ from .const import (
     CONF_LOAD_ENTITY,
     CONF_MAX_AC_CHARGE_POWER_W,
     CONF_MAX_CHARGE_POWER_W,
+    CONF_MAX_CURRENT_A,
     CONF_MAX_DISCHARGE_POWER_W,
     CONF_MAX_SOC,
+    CONF_MIN_CURRENT_A,
     CONF_MIN_SOC,
     CONF_NOMINAL_POWER_W,
+    CONF_PHASES,
     CONF_PLUGGED_ENTITY,
+    CONF_POWER_SETPOINT_ENTITY,
     CONF_PV_ENERGY_ENTITY,
     CONF_RUN_INTERVAL_MIN,
     CONF_SOC_ENTITY,
+    CONF_VEHICLE,
+    DEFAULT_MAX_CURRENT_A,
+    DEFAULT_MIN_CURRENT_A,
     DEFAULT_RUN_INTERVAL_MIN,
     DEFAULT_URL,
     DOMAIN,
@@ -68,7 +85,9 @@ from .const import (
     SUBENTRY_BATTERY,
     SUBENTRY_INVERTER,
     SUBENTRY_VEHICLE,
+    SUBENTRY_WALLBOX,
 )
+from .site import Phases
 
 URL_SCHEMA = probatio.Schema(
     {probatio.Required(CONF_URL): TextSelector(TextSelectorConfig(type=TextSelectorType.URL))}
@@ -112,6 +131,20 @@ def _sensor(device_class: SensorDeviceClass) -> EntitySelector:
 PLUG_SELECTOR = EntitySelector(
     EntitySelectorConfig(domain=["binary_sensor", "input_boolean", "switch"])
 )
+SETPOINT_SELECTOR = EntitySelector(EntitySelectorConfig(domain=["number", "input_number"]))
+SWITCH_SELECTOR = EntitySelector(EntitySelectorConfig(domain=["switch", "input_boolean"]))
+
+
+def _amperes() -> NumberSelector:
+    return NumberSelector(
+        NumberSelectorConfig(
+            min=1,
+            max=80,
+            step=1,
+            unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+            mode=NumberSelectorMode.BOX,
+        )
+    )
 
 
 class EosConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -131,6 +164,7 @@ class EosConfigFlow(ConfigFlow, domain=DOMAIN):
             SUBENTRY_INVERTER: InverterSubentryFlow,
             SUBENTRY_BATTERY: BatterySubentryFlow,
             SUBENTRY_VEHICLE: VehicleSubentryFlow,
+            SUBENTRY_WALLBOX: WallboxSubentryFlow,
         }
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -314,4 +348,59 @@ class VehicleSubentryFlow(_DeviceSubentryFlow):
             probatio.Required(CONF_MAX_CHARGE_POWER_W): _watts(),
             probatio.Optional(CONF_SOC_ENTITY): _sensor(SensorDeviceClass.BATTERY),
             probatio.Optional(CONF_PLUGGED_ENTITY): PLUG_SELECTOR,
+        }
+
+
+class WallboxSubentryFlow(_DeviceSubentryFlow):
+    """A wallbox with a fixed vehicle; each vehicle has at most one wallbox."""
+
+    def _free_vehicles(self, device_id: str | None) -> list[SelectOptionDict]:
+        entry = self._get_entry()
+        taken = {
+            s.data[CONF_VEHICLE]
+            for s in entry.subentries.values()
+            if s.subentry_type == SUBENTRY_WALLBOX and s.data.get(CONF_DEVICE_ID) != device_id
+        }
+        return [
+            SelectOptionDict(value=s.data[CONF_DEVICE_ID], label=s.title)
+            for s in entry.subentries.values()
+            if s.subentry_type == SUBENTRY_VEHICLE and s.data[CONF_DEVICE_ID] not in taken
+        ]
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        if not self._free_vehicles(None):
+            return self.async_abort(reason="no_free_vehicle")
+        return await super().async_step_user(user_input)
+
+    def _validate(self, user_input: dict[str, Any]) -> dict[str, str]:
+        if user_input[CONF_MIN_CURRENT_A] > user_input[CONF_MAX_CURRENT_A]:
+            return {CONF_MIN_CURRENT_A: "min_above_max"}
+        power = user_input.get(CONF_POWER_SETPOINT_ENTITY)
+        if not power and not user_input.get(CONF_CURRENT_SETPOINT_ENTITY):
+            return {"base": "no_setpoint"}
+        if user_input[CONF_PHASES] == Phases.AUTO and not power:
+            return {CONF_PHASES: "auto_phases_need_power"}
+        return {}
+
+    def _schema(self, device_id: str | None) -> dict[Any, Any]:
+        return {
+            probatio.Required(CONF_VEHICLE): SelectSelector(
+                SelectSelectorConfig(
+                    options=self._free_vehicles(device_id), mode=SelectSelectorMode.DROPDOWN
+                )
+            ),
+            probatio.Optional(CONF_CONNECTED_ENTITY): PLUG_SELECTOR,
+            probatio.Optional(CONF_CHARGING_POWER_ENTITY): _sensor(SensorDeviceClass.POWER),
+            probatio.Optional(CONF_CURRENT_SETPOINT_ENTITY): SETPOINT_SELECTOR,
+            probatio.Optional(CONF_POWER_SETPOINT_ENTITY): SETPOINT_SELECTOR,
+            probatio.Optional(CONF_ENABLE_ENTITY): SWITCH_SELECTOR,
+            probatio.Required(CONF_PHASES, default=Phases.THREE.value): SelectSelector(
+                SelectSelectorConfig(
+                    options=[p.value for p in Phases],
+                    translation_key=CONF_PHASES,
+                    mode=SelectSelectorMode.LIST,
+                )
+            ),
+            probatio.Required(CONF_MIN_CURRENT_A, default=DEFAULT_MIN_CURRENT_A): _amperes(),
+            probatio.Required(CONF_MAX_CURRENT_A, default=DEFAULT_MAX_CURRENT_A): _amperes(),
         }

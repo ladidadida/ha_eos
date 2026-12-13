@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from datetime import datetime
+
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from . import EosConfigEntry
-from .commands import battery_command
-from .coordinator import DeviceKind, EosCoordinator
+from .commands import battery_command, wallbox_command
+from .coordinator import DeviceKind, EosCoordinator, EosData
 from .entity import EosDeviceEntity
-from .site import Battery, Site
+from .site import Battery, Wallbox
 
 PARALLEL_UPDATES = 0
 
@@ -23,28 +26,63 @@ async def async_setup_entry(
 ) -> None:
     coordinator = entry.runtime_data.coordinator
     site = entry.runtime_data.site
+
     for battery in site.batteries:
+
+        def pv_charge(data: EosData, now: datetime, battery: Battery = battery) -> bool | None:
+            command = battery_command(data.plan, site, battery, now)
+            return None if command is None else command.pv_charge
+
         async_add_entities(
-            [EosPvChargingSensor(coordinator, site, battery)],
+            [
+                EosCommandBinarySensor(
+                    coordinator,
+                    battery.device_id,
+                    battery.name,
+                    DeviceKind.BATTERY,
+                    "planned_pv_charging",
+                    pv_charge,
+                )
+            ],
             config_subentry_id=battery.subentry_id,
         )
+    for wallbox in site.wallboxes:
 
+        def charging(data: EosData, now: datetime, wallbox: Wallbox = wallbox) -> bool | None:
+            command = wallbox_command(data.plan, site, wallbox, now)
+            return None if command is None else command.enabled
 
-class EosPvChargingSensor(EosDeviceEntity, BinarySensorEntity):
-    """Whether the active plan lets the battery charge from PV surplus."""
-
-    _attr_translation_key = "planned_pv_charging"
-
-    def __init__(self, coordinator: EosCoordinator, site: Site, battery: Battery) -> None:
-        super().__init__(
-            coordinator, battery.device_id, battery.name, DeviceKind.BATTERY, "planned_pv_charging"
+        async_add_entities(
+            [
+                EosCommandBinarySensor(
+                    coordinator,
+                    wallbox.device_id,
+                    wallbox.name,
+                    DeviceKind.WALLBOX,
+                    "planned_charging",
+                    charging,
+                )
+            ],
+            config_subentry_id=wallbox.subentry_id,
         )
-        self._site = site
-        self._battery = battery
+
+
+class EosCommandBinarySensor(EosDeviceEntity, BinarySensorEntity):
+    """A switch state of the command the active plan gives a device."""
+
+    def __init__(
+        self,
+        coordinator: EosCoordinator,
+        device_id: str,
+        name: str,
+        kind: DeviceKind,
+        key: str,
+        value_fn: Callable[[EosData, datetime], bool | None],
+    ) -> None:
+        super().__init__(coordinator, device_id, name, kind, key)
+        self._attr_translation_key = key
+        self._value_fn = value_fn
 
     @property
     def is_on(self) -> bool | None:
-        command = battery_command(
-            self.coordinator.data.plan, self._site, self._battery, dt_util.now()
-        )
-        return None if command is None else command.pv_charge
+        return self._value_fn(self.coordinator.data, dt_util.now())

@@ -72,7 +72,7 @@ Errors come as RFC 7807 problem details (`title`, `detail`); unknown routes retu
 | Inverter / PV | `devices.inverters.<id>` | Linked to a battery via `battery_id`; PV only without |
 | Battery | `devices.batteries.<id>` | Needs exactly one inverter |
 | Electric vehicle | `devices.electric_vehicles.<id>` | Charge target, departure time, availability |
-| Wallbox | — | HA only; executes the charge instruction of its assigned vehicle |
+| Wallbox | `devices.electric_vehicles.<id>` of its vehicle | Rated power and charge levels of the vehicle |
 | Home appliance | `devices.home_appliances.<id>` | Later |
 | Heat pump | `devices.heat_sources.<id>` | Later |
 
@@ -80,12 +80,18 @@ Errors come as RFC 7807 problem details (`title`, `detail`); unknown routes retu
   `devices.electric_vehicles` and `devices.grid_connection` as a whole (a PUT on a device map
   replaces it). Devices configured directly in EOS are removed. Home appliances and heat sources
   stay untouched until the integration models them.
-- Each device is a config subentry (`inverter`, `battery`, `vehicle`). Its EOS device ID is derived
+- Each device is a config subentry (`inverter`, `battery`, `vehicle`, `wallbox`). Its EOS device ID is derived
   from the name at creation and never changes.
 - Device IDs of the integration are identical to the EOS device IDs.
 - Vehicle and wallbox, as well as inverter and battery, are modeled separately. Initially a fixed
   vehicle ↔ wallbox assignment; the wallbox determines its vehicle, so a dynamic source (e.g. an
-  RFID tag entity) can be added later.
+  RFID tag entity) can be added later. A vehicle has at most one wallbox.
+- EOS has no wallbox. A wallbox shapes its vehicle in EOS instead: `max_charge_power_w` is the
+  smaller of vehicle and wallbox maximum, and `charge_rates` are the powers the wallbox can set
+  (whole amperes from minimum to maximum current at 230 V per phase; with automatic phase switching
+  both the 1- and 3-phase ranges), so the plan contains only feasible levels. Level 1 is the maximum
+  current, at which a weaker vehicle limits itself. A vehicle without wallbox keeps the EOS default
+  levels.
 - OHMRAKEL42 simulates PV per inverter; the forecast comes from EOS.
 - EOS only supports a shared power limit at the grid connection. Arbitrary power groups cannot be
   mapped.
@@ -100,7 +106,7 @@ Errors come as RFC 7807 problem details (`title`, `detail`); unknown routes retu
 | Household | Consumption meter | — |
 | Battery | SoC, power | Operation mode, charge/discharge power or limit |
 | Vehicle | SoC, plugged in | — |
-| Wallbox | Connection state, charging power | Charging current/power, charge enable |
+| Wallbox | Connection state, charging power | Charging current and/or power setpoint, charge enable |
 
 - Static parameters via HA configuration, dynamic values from the mapped entities.
 - Meter readings go to EOS in kWh (`*_emr_keys`), battery power with EOS sign convention
@@ -120,6 +126,8 @@ Errors come as RFC 7807 problem details (`title`, `detail`); unknown routes retu
   vehicles with a plug entity that are not plugged in, `vehicle_available` with `false` for every
   control slot (`horizon_hours * 3600 / interval_sec` values). Plugged in means available for the
   whole horizon.
+- Plugged in comes from the wallbox's connection entity, else from the vehicle's plug entity. The
+  wallbox state is live; vehicle cloud data can lag by half an hour. Both trigger runs.
 - Before each run the meter readings (grid import, grid export, household load, PV production per
   inverter) are pushed as `PUT /v1/measurement/value` in kWh to measurement keys owned by the
   integration (`ha_eos-<meter>` ), which are registered in `measurement.*_emr_keys`.
@@ -154,7 +162,12 @@ assume a fixed resolution.
   | `GRID_SUPPORT_EXPORT` | 0 | max discharge | off | factor × max discharge |
 
   Grid charging is capped at the inverter's `max_ac_charge_power_w`, as in EOS. A vehicle's charge
-  power is its level × max charge power. Other modes or factors outside 0–1 give no command.
+  power is its level × its rated power in EOS. Other modes or factors outside 0–1 give no command.
+- A wallbox takes its vehicle's charge power: 0 disables charging. Otherwise it charges with 3
+  phases (1 for a 1-phase wallbox, or with automatic switching when the power fits one phase) at
+  the whole amperes that do not exceed the power, within its current range; level 1 is the maximum
+  current. A current setpoint, a power setpoint or both are configured; automatic phase switching
+  is left to the wallbox and needs a power setpoint.
 - Hardware protection remains authoritative; the integration does not replace it.
 
 ## Polling

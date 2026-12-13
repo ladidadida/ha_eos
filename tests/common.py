@@ -16,6 +16,7 @@ NOW = "2026-12-12T22:40:00+01:00"
 SOC_BAT1 = "sensor.bat1_soc"
 SOC_EV1 = "sensor.ev1_soc"
 PLUG_EV1 = "binary_sensor.ev1_plugged"
+CONNECTED_WB1 = "binary_sensor.wb1_connected"
 PV_INV1 = "sensor.inv1_pv_energy"
 GRID_IMPORT = "sensor.grid_import"
 
@@ -78,6 +79,20 @@ SUBENTRIES: list[ConfigSubentryData] = [
         title="ev2",
         unique_id="ev2",
         data={"device_id": "ev2", "capacity_wh": 40000, "max_charge_power_w": 7400},
+    ),
+    ConfigSubentryData(
+        subentry_type="wallbox",
+        title="wb1",
+        unique_id="wb1",
+        data={
+            "device_id": "wb1",
+            "vehicle": "ev1",
+            "connected_entity": CONNECTED_WB1,
+            "current_setpoint_entity": "number.wb1_current",
+            "phases": "3",
+            "min_current_a": 6,
+            "max_current_a": 16,
+        },
     ),
 ]
 

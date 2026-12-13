@@ -14,7 +14,16 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from custom_components.ha_eos.const import DOMAIN
 from custom_components.ha_eos.site import METER_GRID_IMPORT, pv_meter_key
 from eos_client import EosApiError
-from tests.common import GRID_IMPORT, NOW, PLUG_EV1, PV_INV1, SOC_BAT1, SOC_EV1, MockEos
+from tests.common import (
+    CONNECTED_WB1,
+    GRID_IMPORT,
+    NOW,
+    PLUG_EV1,
+    PV_INV1,
+    SOC_BAT1,
+    SOC_EV1,
+    MockEos,
+)
 
 
 def set_states(hass: HomeAssistant, *, plugged: str = "on") -> None:
@@ -95,6 +104,24 @@ async def test_plug_change_triggers_run(
     request = last_request(mock_eos)
     assert request["changed_devices"] == ["ev1"]
     assert "vehicle_available" not in request
+
+
+async def test_wallbox_connection_takes_precedence(
+    hass: HomeAssistant,
+    mock_eos: MockEos,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    hass.states.async_set(CONNECTED_WB1, "on")
+    await setup(hass, config_entry, freezer, plugged="off")
+    assert "vehicle_available" not in last_request(mock_eos)
+
+    hass.states.async_set(CONNECTED_WB1, "off")
+    await hass.async_block_till_done()
+    assert mock_eos.run_energy_management.call_count == 2
+    request = last_request(mock_eos)
+    assert request["changed_devices"] == ["ev1"]
+    assert request["vehicle_available"] == {"ev1": [False] * 96}
 
 
 async def test_interval_triggers_run(

@@ -4,13 +4,18 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from enum import StrEnum
 from typing import Any, Final
 
 from homeassistant.config_entries import ConfigEntry
 
 from .const import (
     CONF_CAPACITY_WH,
+    CONF_CHARGING_POWER_ENTITY,
+    CONF_CONNECTED_ENTITY,
+    CONF_CURRENT_SETPOINT_ENTITY,
     CONF_DEVICE_ID,
+    CONF_ENABLE_ENTITY,
     CONF_EXPORT_LIMIT_W,
     CONF_GRID_EXPORT_ENTITY,
     CONF_GRID_IMPORT_ENTITY,
@@ -19,18 +24,25 @@ from .const import (
     CONF_LOAD_ENTITY,
     CONF_MAX_AC_CHARGE_POWER_W,
     CONF_MAX_CHARGE_POWER_W,
+    CONF_MAX_CURRENT_A,
     CONF_MAX_DISCHARGE_POWER_W,
     CONF_MAX_SOC,
+    CONF_MIN_CURRENT_A,
     CONF_MIN_SOC,
     CONF_NOMINAL_POWER_W,
+    CONF_PHASES,
     CONF_PLUGGED_ENTITY,
+    CONF_POWER_SETPOINT_ENTITY,
     CONF_PV_ENERGY_ENTITY,
     CONF_SOC_ENTITY,
+    CONF_VEHICLE,
     DOMAIN,
     LOGGER,
+    PHASE_VOLTAGE_V,
     SUBENTRY_BATTERY,
     SUBENTRY_INVERTER,
     SUBENTRY_VEHICLE,
+    SUBENTRY_WALLBOX,
 )
 
 METER_GRID_IMPORT: Final = f"{DOMAIN}-grid-import-emr"
@@ -77,11 +89,52 @@ class Vehicle:
     plugged_entity: str | None = None
 
 
+class Phases(StrEnum):
+    ONE = "1"
+    THREE = "3"
+    AUTO = "auto"
+
+
+@dataclass(frozen=True, slots=True)
+class Wallbox:
+    device_id: str
+    name: str
+    subentry_id: str
+    vehicle_id: str
+    phases: Phases
+    min_current_a: int
+    max_current_a: int
+    connected_entity: str | None = None
+    charging_power_entity: str | None = None
+    current_setpoint_entity: str | None = None
+    power_setpoint_entity: str | None = None
+    enable_entity: str | None = None
+
+    @property
+    def phase_counts(self) -> tuple[int, ...]:
+        return {Phases.ONE: (1,), Phases.THREE: (3,), Phases.AUTO: (1, 3)}[self.phases]
+
+    @property
+    def max_power_w(self) -> float:
+        return max(self.phase_counts) * self.max_current_a * PHASE_VOLTAGE_V
+
+    def power_steps_w(self) -> list[float]:
+        """Charging powers the wallbox can set, ascending."""
+        return sorted(
+            {
+                phases * current * PHASE_VOLTAGE_V
+                for phases in self.phase_counts
+                for current in range(self.min_current_a, self.max_current_a + 1)
+            }
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class Site:
     inverters: tuple[Inverter, ...] = ()
     batteries: tuple[Battery, ...] = ()
     vehicles: tuple[Vehicle, ...] = ()
+    wallboxes: tuple[Wallbox, ...] = ()
     import_limit_w: float | None = None
     export_limit_w: float | None = None
     meters: Mapping[str, str] = field(default_factory=dict)
@@ -91,10 +144,35 @@ class Site:
         return (*self.batteries, *self.vehicles)
 
     def device_name(self, device_id: str) -> str | None:
-        for device in (*self.inverters, *self.storages):
+        for device in (*self.inverters, *self.storages, *self.wallboxes):
             if device.device_id == device_id:
                 return device.name
         return None
+
+    def vehicle(self, device_id: str) -> Vehicle | None:
+        return next((v for v in self.vehicles if v.device_id == device_id), None)
+
+    def wallbox_of(self, vehicle_id: str) -> Wallbox | None:
+        return next((w for w in self.wallboxes if w.vehicle_id == vehicle_id), None)
+
+    def vehicle_rated_power_w(self, vehicle: Vehicle) -> float:
+        """Rated charge power in EOS: the vehicle's, capped by its wallbox."""
+        wallbox = self.wallbox_of(vehicle.device_id)
+        if wallbox is None:
+            return vehicle.max_charge_power_w
+        return min(vehicle.max_charge_power_w, wallbox.max_power_w)
+
+    def vehicle_charge_rates(self, vehicle: Vehicle) -> list[float] | None:
+        """Charge levels the wallbox can set; None keeps the EOS default.
+
+        Level 1 is the maximum current, at which a weaker vehicle limits itself.
+        """
+        wallbox = self.wallbox_of(vehicle.device_id)
+        rated = self.vehicle_rated_power_w(vehicle)
+        if wallbox is None or rated <= 0:
+            return None
+        levels = [round(p / rated, 6) for p in wallbox.power_steps_w() if p < rated]
+        return [0.0, *levels, 1.0]
 
     def eos_devices(self) -> dict[str, dict[str, Any]]:
         """Device maps as written to ``devices/<kind>`` in EOS."""
@@ -136,9 +214,10 @@ class Site:
             "electric_vehicles": {
                 vehicle.device_id: {
                     "device_id": vehicle.device_id,
+                    "charge_rates": self.vehicle_charge_rates(vehicle),
                     "profile_adjustment": {
                         "nominal_capacity_wh": vehicle.capacity_wh,
-                        "max_charge_power_w": vehicle.max_charge_power_w,
+                        "max_charge_power_w": self.vehicle_rated_power_w(vehicle),
                     },
                 }
                 for vehicle in self.vehicles
@@ -168,6 +247,7 @@ def build_site(entry: ConfigEntry) -> Site:
     inverters: list[Inverter] = []
     batteries: list[Battery] = []
     vehicles: list[Vehicle] = []
+    wallboxes: list[Wallbox] = []
     for subentry in entry.subentries.values():
         data = subentry.data
         if subentry.subentry_type == SUBENTRY_INVERTER:
@@ -208,6 +288,23 @@ def build_site(entry: ConfigEntry) -> Site:
                     plugged_entity=data.get(CONF_PLUGGED_ENTITY),
                 )
             )
+        elif subentry.subentry_type == SUBENTRY_WALLBOX:
+            wallboxes.append(
+                Wallbox(
+                    device_id=data[CONF_DEVICE_ID],
+                    name=subentry.title,
+                    subentry_id=subentry.subentry_id,
+                    vehicle_id=data[CONF_VEHICLE],
+                    phases=Phases(data[CONF_PHASES]),
+                    min_current_a=int(data[CONF_MIN_CURRENT_A]),
+                    max_current_a=int(data[CONF_MAX_CURRENT_A]),
+                    connected_entity=data.get(CONF_CONNECTED_ENTITY),
+                    charging_power_entity=data.get(CONF_CHARGING_POWER_ENTITY),
+                    current_setpoint_entity=data.get(CONF_CURRENT_SETPOINT_ENTITY),
+                    power_setpoint_entity=data.get(CONF_POWER_SETPOINT_ENTITY),
+                    enable_entity=data.get(CONF_ENABLE_ENTITY),
+                )
+            )
 
     options = entry.options
     meters: dict[str, str] = {}
@@ -226,6 +323,7 @@ def build_site(entry: ConfigEntry) -> Site:
         inverters=tuple(sorted(inverters, key=lambda d: d.device_id)),
         batteries=tuple(sorted(batteries, key=lambda d: d.device_id)),
         vehicles=tuple(sorted(vehicles, key=lambda d: d.device_id)),
+        wallboxes=tuple(sorted(wallboxes, key=lambda d: d.device_id)),
         import_limit_w=_float(options.get(CONF_IMPORT_LIMIT_W)),
         export_limit_w=_float(options.get(CONF_EXPORT_LIMIT_W)),
         meters=meters,

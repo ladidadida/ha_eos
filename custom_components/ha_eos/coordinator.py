@@ -28,6 +28,7 @@ class DeviceKind(StrEnum):
     INVERTER = "inverter"
     BATTERY = "battery"
     VEHICLE = "vehicle"
+    WALLBOX = "wallbox"
     APPLIANCE = "appliance"
     HEAT_SOURCE = "heat_source"
     OTHER = "other"

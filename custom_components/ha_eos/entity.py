@@ -12,6 +12,7 @@ DEVICE_MODELS = {
     DeviceKind.INVERTER: "Inverter",
     DeviceKind.BATTERY: "Battery",
     DeviceKind.VEHICLE: "Electric vehicle",
+    DeviceKind.WALLBOX: "Wallbox",
     DeviceKind.APPLIANCE: "Home appliance",
     DeviceKind.HEAT_SOURCE: "Heat source",
     DeviceKind.OTHER: "Device",

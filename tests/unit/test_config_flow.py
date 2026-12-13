@@ -155,6 +155,48 @@ async def test_reconfigure_vehicle(
     assert updated.data == {"device_id": "ev2", "capacity_wh": 77000, "max_charge_power_w": 11000}
 
 
+async def test_add_wallbox(
+    hass: HomeAssistant, mock_eos: MockEos, config_entry: MockConfigEntry
+) -> None:
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    result = await _start_subentry(hass, config_entry, "wallbox")
+    assert result["type"] is FlowResultType.FORM
+    wallbox = {
+        "name": "Garage",
+        "vehicle": "ev2",
+        "phases": "auto",
+        "min_current_a": 6,
+        "max_current_a": 16,
+    }
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], wallbox)
+    assert result["errors"] == {"base": "no_setpoint"}
+    wallbox["current_setpoint_entity"] = "number.garage_current"
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], wallbox)
+    assert result["errors"] == {"phases": "auto_phases_need_power"}
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {**wallbox, "min_current_a": 20}
+    )
+    assert result["errors"] == {"min_current_a": "min_above_max"}
+    wallbox["power_setpoint_entity"] = "number.garage_power"
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], wallbox)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+
+    written = [
+        c.args[1]
+        for c in mock_eos.set_config_value.call_args_list
+        if c.args[0] == ["devices", "electric_vehicles"]
+    ]
+    assert written[-1]["ev2"]["charge_rates"] is not None
+
+    result = await _start_subentry(hass, config_entry, "wallbox")
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "no_free_vehicle"
+
+
 async def test_options_flow(
     hass: HomeAssistant, mock_eos: MockEos, config_entry: MockConfigEntry
 ) -> None:
