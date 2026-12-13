@@ -66,7 +66,7 @@ async def test_health(aiohttp_server: ServerFactory) -> None:
     assert health.ems_last_run is None
 
 
-@pytest.mark.parametrize("version", ["0.4.0rc4", "0.4.0rc7.dev2612111285354784", "0.4.0", "1.0.0"])
+@pytest.mark.parametrize("version", ["0.4.0", "0.4.0.dev2612122085354784", "0.4.1", "1.0.0"])
 async def test_check_version_accepts(aiohttp_server: ServerFactory, version: str) -> None:
     client, session = await make_client(
         aiohttp_server, [web.get("/v1/health", json_handler({**HEALTH, "version": version}))]
@@ -75,7 +75,7 @@ async def test_check_version_accepts(aiohttp_server: ServerFactory, version: str
         assert (await client.check_version()).version == version
 
 
-@pytest.mark.parametrize("version", ["0.3.0", "0.4.0rc3"])
+@pytest.mark.parametrize("version", ["0.3.0", "0.4.0rc7", "0.4.0rc7.dev2612111285354784"])
 async def test_check_version_rejects_old(aiohttp_server: ServerFactory, version: str) -> None:
     client, session = await make_client(
         aiohttp_server, [web.get("/v1/health", json_handler({**HEALTH, "version": version}))]

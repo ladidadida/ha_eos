@@ -19,7 +19,7 @@ from .exceptions import (
 )
 from .models import EnergyManagementPlan, Health, NativeSolution, OptimizationSolution
 
-MIN_EOS_VERSION: Final = Version("0.4.0rc4")
+MIN_EOS_VERSION: Final = Version("0.4.0")
 
 ConfigPath = str | Sequence[str]
 
@@ -54,6 +54,9 @@ class EosClient:
         health = await self.health()
         try:
             version = Version(health.version)
+            # EOS marks development as ``.dev`` on top of the previous release.
+            if version.dev is not None:
+                version = Version(health.version.rsplit(".dev", 1)[0])
         except InvalidVersion as err:
             raise EosResponseError(f"Invalid EOS version: {health.version!r}") from err
         if version < MIN_EOS_VERSION:

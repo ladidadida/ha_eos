@@ -68,9 +68,20 @@ async def test_site_is_written_and_planned(hass: HomeAssistant, eos: None) -> No
     assert plan is not None
     ev1 = [i for i in plan.instructions if i.resource_id == "ev1"]
     assert all(i.operation_mode_id == "IDLE" for i in ev1), "unplugged ev1 must not charge"
+    for i in plan.instructions:
+        decoded = i.battery_controls() if i.resource_id.startswith("bat") else None
+        if i.resource_id.startswith("ev"):
+            decoded = i.vehicle_charge_level()
+        assert decoded is not None, i
 
     registry = er.async_get(hass)
     unique_id = f"{entry.entry_id}_bat1_operation_mode"
     assert registry.async_get_entity_id("sensor", DOMAIN, unique_id)
+    charge_power = registry.async_get_entity_id(
+        "sensor", DOMAIN, f"{entry.entry_id}_ev1_planned_charge_power"
+    )
+    assert charge_power is not None
+    state = hass.states.get(charge_power)
+    assert state is not None and float(state.state) == 0
 
     assert await hass.config_entries.async_unload(entry.entry_id)

@@ -14,8 +14,9 @@ Multiple devices per category (batteries, vehicles, inverters, …) are a core r
   configured batteries, vehicles, inverters, home appliances and heat pumps together.
 - Older versions (v0.3.0, v0.4.0rc3 with GENETIC/GENETIC0) handle only one device per category and
   are not supported. FLEET only existed on a branch that was never merged.
-- **Minimum version: v0.4.0rc4.** The client checks the version on connect.
-- EOS is in RC stage and changes quickly. API assumptions are verified against a fixed reference
+- **Minimum version: v0.4.0.** The client checks the version on connect; a development version
+  (`<release>.dev<n>`) counts as its base release, following the EOS convention.
+- EOS changes quickly. API assumptions are verified against a fixed reference
   version and re-checked on upgrades.
 - EOS runs standalone (HA add-on or separate). The EOS-internal HA adapter is not needed.
 

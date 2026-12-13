@@ -6,7 +6,7 @@ from Home Assistant and executes the EOS schedules.
 
 Status: planning. Design and roadmap are in [`spec/`](spec/).
 
-Requires EOS ≥ v0.4.0rc4 (OHMRAKEL42 optimizer). Development tracks EOS `main`.
+Requires EOS ≥ v0.4.0 (OHMRAKEL42 optimizer). Development tracks EOS `main`.
 
 ## Layout
 

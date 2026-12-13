@@ -2,7 +2,7 @@
  "status": "alive",
  "pid": 23362,
  "started_at": "2026-12-12T20:29:13.390544+01:00",
- "version": "0.4.0rc7.dev2612111285354784",
+ "version": "0.4.0.dev2612122085354784",
  "energy-management": {
   "start_datetime": "2026-12-12T20:30:00+01:00",
   "last_run_datetime": "2026-12-12T20:32:41.417500+01:00"

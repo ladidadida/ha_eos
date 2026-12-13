@@ -25,7 +25,7 @@ async def test_setup_and_unload(
     ("error", "state"),
     [
         (EosConnectionError("down"), ConfigEntryState.SETUP_RETRY),
-        (EosUnsupportedVersionError("0.3.0", "0.4.0rc4"), ConfigEntryState.SETUP_ERROR),
+        (EosUnsupportedVersionError("0.3.0", "0.4.0"), ConfigEntryState.SETUP_ERROR),
     ],
 )
 async def test_setup_errors(

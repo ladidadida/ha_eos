@@ -30,7 +30,7 @@ async def test_user_flow(hass: HomeAssistant, mock_eos: MockEos) -> None:
     ("error", "expected"),
     [
         (EosConnectionError("down"), "cannot_connect"),
-        (EosUnsupportedVersionError("0.3.0", "0.4.0rc4"), "unsupported_version"),
+        (EosUnsupportedVersionError("0.3.0", "0.4.0"), "unsupported_version"),
         (EosResponseError("garbage"), "invalid_response"),
         (RuntimeError("boom"), "unknown"),
     ],

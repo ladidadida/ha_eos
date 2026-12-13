@@ -3,7 +3,7 @@
 - Design and roadmap: `spec/`. Keep them in sync with design changes.
 - EOS reference: `main`, local checkout at `/home/stefan/Projekte/dev/EOS` (docs in `docs/`, API in
   `openapi.json`). EOS changes quickly: verify API assumptions there, not from memory.
-- Minimum EOS version v0.4.0rc4, optimizer OHMRAKEL42. Do not build against `POST /v1/optimize` or
+- Minimum EOS version v0.4.0, optimizer OHMRAKEL42. Do not build against `POST /v1/optimize` or
   GENETIC.
 - Always support multiple devices per category; no single-device assumptions.
 - The integration implements no device protocols and no transformations of its own; it only works
