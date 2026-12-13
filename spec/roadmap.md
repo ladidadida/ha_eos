@@ -29,7 +29,7 @@
 
 ## Phase 4 – Operation
 
-- [ ] User targets: charge target, departure time
+- [x] User targets: charge target, departure time
 - [ ] EOS settings from HA (horizon, slot size, forecast providers)
 - [ ] Publish `eos-client` to PyPI and add it to the manifest `requirements`
 - [ ] HACS release

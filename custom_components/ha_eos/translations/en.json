@@ -261,8 +261,15 @@
     "button": {
       "optimize": { "name": "Optimize now" }
     },
+    "number": {
+      "charge_target": { "name": "Charge target" },
+      "charge_limit": { "name": "Charge limit" }
+    },
     "switch": {
       "control": { "name": "Control" }
+    },
+    "time": {
+      "departure": { "name": "Departure time" }
     },
     "sensor": {
       "last_optimization": { "name": "Last optimization" },

@@ -132,6 +132,12 @@ Errors come as RFC 7807 problem details (`title`, `detail`); unknown routes retu
   inverter) are pushed as `PUT /v1/measurement/value` in kWh to measurement keys owned by the
   integration (`ha_eos-<meter>` ), which are registered in `measurement.*_emr_keys`.
 - An unavailable entity is skipped; EOS then reports e.g. `battery_soc_missing`.
+- User targets per vehicle are entities of the integration (restored on restart): `Charge target`
+  (%, 0 = none) as `min_soc_percentage`, `Charge limit` (%) as `max_soc_percentage` and
+  `Departure time` (daily time of day) as `min_soc_deadline_datetime`, the next occurrence of that
+  time; unset means the end of the horizon. The target never exceeds the limit. They are written
+  per path before each run when they changed; a change starts a run with the vehicle in
+  `changed_devices`. The run request itself has no target fields.
 
 ## Plan execution
 

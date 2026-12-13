@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from typing import Any
 
 import pytest
@@ -9,9 +9,11 @@ from homeassistant.components.button.const import SERVICE_PRESS
 from homeassistant.const import ATTR_ENTITY_ID, ATTR_UNIT_OF_MEASUREMENT, PERCENTAGE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.ha_eos.const import DOMAIN
+from custom_components.ha_eos.runner import VehicleTargets, target_config
 from custom_components.ha_eos.site import METER_GRID_IMPORT, pv_meter_key
 from eos_client import EosApiError
 from tests.common import (
@@ -227,3 +229,56 @@ async def test_sync_failure_retries_setup(
     await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
     assert config_entry.state is ConfigEntryState.SETUP_RETRY
+
+
+def test_target_config() -> None:
+    now = datetime.fromisoformat("2026-12-12T22:40:00+01:00")
+    assert target_config(VehicleTargets(), now) == {
+        "min_soc_percentage": 0,
+        "max_soc_percentage": 100,
+        "min_soc_deadline_datetime": None,
+    }
+    config = target_config(VehicleTargets(90, 80, time(7, 0)), now)
+    assert config["min_soc_percentage"] == 80
+    assert config["min_soc_deadline_datetime"] == "2026-12-13T07:00:00+01:00"
+    later = target_config(VehicleTargets(departure=time(23, 0)), now)
+    assert later["min_soc_deadline_datetime"] == "2026-12-12T23:00:00+01:00"
+
+
+async def test_target_change_writes_config_and_plans_vehicle(
+    hass: HomeAssistant,
+    mock_eos: MockEos,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await setup(hass, config_entry, freezer)
+    registry = er.async_get(hass)
+    target = registry.async_get_entity_id(
+        "number", DOMAIN, f"{config_entry.entry_id}_ev1_charge_target"
+    )
+    departure = registry.async_get_entity_id(
+        "time", DOMAIN, f"{config_entry.entry_id}_ev1_departure"
+    )
+    assert target and departure
+    mock_eos.set_config_value.reset_mock()
+
+    await hass.services.async_call(
+        "number", "set_value", {ATTR_ENTITY_ID: target, "value": 80}, blocking=True
+    )
+    await hass.services.async_call(
+        "time", "set_value", {ATTR_ENTITY_ID: departure, "time": "07:30:00"}, blocking=True
+    )
+    await hass.async_block_till_done()
+
+    written = {"/".join(c.args[0]): c.args[1] for c in mock_eos.set_config_value.call_args_list}
+    assert written["devices/electric_vehicles/ev1/min_soc_percentage"] == 80
+    deadline = dt_util.parse_datetime(
+        written["devices/electric_vehicles/ev1/min_soc_deadline_datetime"]
+    )
+    assert deadline is not None
+    assert deadline.time() == time(7, 30)
+    assert deadline.utcoffset() == dt_util.now().utcoffset()
+    assert timedelta(0) < deadline - dt_util.now() <= timedelta(days=1)
+    assert last_request(mock_eos)["changed_devices"] == ["ev1"]
+    state = hass.states.get(target)
+    assert state is not None and float(state.state) == 80

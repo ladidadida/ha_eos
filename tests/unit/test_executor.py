@@ -46,7 +46,7 @@ def number(unit: str, high: float, step: float = 1, low: float = 0) -> dict[str,
 
 class Services:
     def __init__(self, hass: HomeAssistant) -> None:
-        self.set_value = async_mock_service(hass, "number", "set_value")
+        self.set_value = async_mock_service(hass, "input_number", "set_value")
         self.turn_on = async_mock_service(hass, "input_boolean", "turn_on")
         self.turn_off = async_mock_service(hass, "input_boolean", "turn_off")
 

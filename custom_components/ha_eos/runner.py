@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from typing import Any
 
 from homeassistant.const import (
@@ -29,6 +29,33 @@ ENERGY_UNITS = {
     UnitOfEnergy.KILO_WATT_HOUR,
     UnitOfEnergy.MEGA_WATT_HOUR,
 }
+
+
+@dataclass(slots=True)
+class VehicleTargets:
+    """User targets of a vehicle; departure is a daily time of day."""
+
+    charge_target: float = 0.0
+    charge_limit: float = 100.0
+    departure: time | None = None
+
+
+def next_departure(departure: time | None, now: datetime) -> datetime | None:
+    if departure is None:
+        return None
+    at = datetime.combine(now.date(), departure, tzinfo=now.tzinfo)
+    return at if at > now else at + timedelta(days=1)
+
+
+def target_config(targets: VehicleTargets, now: datetime) -> dict[str, Any]:
+    """EOS settings of a vehicle's targets; the target never exceeds the limit."""
+    limit = round(targets.charge_limit)
+    deadline = next_departure(targets.departure, now)
+    return {
+        "min_soc_percentage": min(round(targets.charge_target), limit),
+        "max_soc_percentage": limit,
+        "min_soc_deadline_datetime": deadline.isoformat() if deadline else None,
+    }
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,12 +150,17 @@ class EosRunner:
         self.site = site
         self.interval = interval
         self.last_result: RunResult | None = None
+        self.targets: dict[str, VehicleTargets] = {
+            v.device_id: VehicleTargets() for v in site.vehicles
+        }
+        self._written_targets: dict[str, dict[str, Any]] = {}
         self._lock = asyncio.Lock()
         self._unsubscribe: list[CALLBACK_TYPE] = []
         self._listeners: list[CALLBACK_TYPE] = []
 
     async def async_sync_config(self) -> None:
         """Write the devices and meters owned by the integration to EOS."""
+        self._written_targets.clear()
         for kind, devices in self.site.eos_devices().items():
             await self.client.set_config_value(["devices", kind], devices)
         await self.client.set_config_value(
@@ -185,6 +217,25 @@ class EosRunner:
             if value is not None:
                 await self.client.put_measurement_value(key, value, at)
 
+    async def async_push_targets(self, now: datetime) -> None:
+        for vehicle_id, targets in self.targets.items():
+            config = target_config(targets, now)
+            written = self._written_targets.setdefault(vehicle_id, {})
+            for key, value in config.items():
+                if key in written and written[key] == value:
+                    continue
+                path = ["devices", "electric_vehicles", vehicle_id, key]
+                await self.client.set_config_value(path, value)
+                written[key] = value
+
+    @callback
+    def async_update_targets(self, vehicle_id: str, **changes: Any) -> None:
+        """Change a vehicle's targets and plan it again."""
+        targets = self.targets[vehicle_id]
+        for key, value in changes.items():
+            setattr(targets, key, value)
+        self.hass.async_create_task(self.async_run("target", [vehicle_id]))
+
     async def async_run(self, reason: str, changed_devices: list[str] | None = None) -> None:
         async with self._lock:
             now = dt_util.now()
@@ -194,6 +245,7 @@ class EosRunner:
                     optimization["horizon_hours"] * 3600 // optimization["interval_sec"]
                 )
                 await self.async_push_meters(now)
+                await self.async_push_targets(now)
                 request = build_run_request(self.hass, self.site, control_slots)
                 if changed_devices:
                     request["changed_devices"] = changed_devices
