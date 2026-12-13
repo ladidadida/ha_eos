@@ -40,7 +40,24 @@
           "load_energy_entity": "Cumulative household consumption, used by EOS to adapt the load forecast.",
           "run_interval_min": "Runs are also started when a vehicle is plugged in or out."
         }
+      },
+      "eos": {
+        "title": "EOS settings",
+        "description": "Empty fields leave the setting in EOS unchanged. Provider parameters such as PV planes or API tokens are set in EOS.",
+        "data": {
+          "horizon_hours": "Planning horizon",
+          "interval_sec": "Time step",
+          "use_ha_location": "Use the Home Assistant location",
+          "pvforecast_provider": "PV forecast provider",
+          "elecprice_provider": "Electricity price provider",
+          "feedintariff_provider": "Feed-in tariff provider",
+          "load_provider": "Load forecast provider",
+          "weather_provider": "Weather provider"
+        }
       }
+    },
+    "abort": {
+      "cannot_connect": "Failed to connect to EOS."
     }
   },
   "config_subentries": {
@@ -238,6 +255,12 @@
     }
   },
   "selector": {
+    "interval_sec": {
+      "options": {
+        "900": "15 minutes",
+        "3600": "1 hour"
+      }
+    },
     "fallback": {
       "options": {
         "stop": "Stop charging",

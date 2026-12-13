@@ -25,6 +25,7 @@ from homeassistant.const import (
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     EntitySelector,
     EntitySelectorConfig,
     NumberSelector,
@@ -63,7 +64,9 @@ from .const import (
     CONF_GRID_CHARGE_POWER_ENTITY,
     CONF_GRID_EXPORT_ENTITY,
     CONF_GRID_IMPORT_ENTITY,
+    CONF_HORIZON_HOURS,
     CONF_IMPORT_LIMIT_W,
+    CONF_INTERVAL_SEC,
     CONF_INVERTER,
     CONF_LOAD_ENTITY,
     CONF_MAX_AC_CHARGE_POWER_W,
@@ -81,6 +84,7 @@ from .const import (
     CONF_PV_ENERGY_ENTITY,
     CONF_RUN_INTERVAL_MIN,
     CONF_SOC_ENTITY,
+    CONF_USE_HA_LOCATION,
     CONF_VEHICLE,
     DEFAULT_MAX_CURRENT_A,
     DEFAULT_MIN_CURRENT_A,
@@ -88,10 +92,12 @@ from .const import (
     DEFAULT_URL,
     DOMAIN,
     LOGGER,
+    PROVIDER_SECTIONS,
     SUBENTRY_BATTERY,
     SUBENTRY_INVERTER,
     SUBENTRY_VEHICLE,
     SUBENTRY_WALLBOX,
+    provider_option,
 )
 from .site import Fallback, Phases
 
@@ -224,15 +230,55 @@ OPTIONS_SCHEMA = probatio.Schema(
 
 
 class EosOptionsFlow(OptionsFlow):
-    """Grid connection, site meters and run interval."""
+    """Grid connection, site meters and run interval, then EOS settings."""
+
+    def __init__(self) -> None:
+        self._options: dict[str, Any] = {}
+        self._providers: dict[str, list[str]] = {}
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
-            return self.async_create_entry(data=user_input)
+            self._options = user_input
+            return await self.async_step_eos()
         return self.async_show_form(
             step_id="init",
             data_schema=self.add_suggested_values_to_schema(
                 OPTIONS_SCHEMA, self.config_entry.options
+            ),
+        )
+
+    async def async_step_eos(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is not None:
+            return self.async_create_entry(data={**self._options, **user_input})
+        if not self._providers:
+            client = EosClient(async_get_clientsession(self.hass), self.config_entry.data[CONF_URL])
+            try:
+                for section in PROVIDER_SECTIONS:
+                    providers = await client.get_config_value([section, "providers"])
+                    self._providers[section] = [str(p) for p in providers or []]
+            except EosError:
+                return self.async_abort(reason="cannot_connect")
+        schema: dict[Any, Any] = {
+            probatio.Optional(CONF_HORIZON_HOURS): NumberSelector(
+                NumberSelectorConfig(min=1, max=168, step=1, unit_of_measurement="h")
+            ),
+            probatio.Optional(CONF_INTERVAL_SEC): SelectSelector(
+                SelectSelectorConfig(
+                    options=["900", "3600"],
+                    translation_key=CONF_INTERVAL_SEC,
+                    mode=SelectSelectorMode.LIST,
+                )
+            ),
+            probatio.Required(CONF_USE_HA_LOCATION, default=True): BooleanSelector(),
+        }
+        for section, providers in self._providers.items():
+            schema[probatio.Optional(provider_option(section))] = SelectSelector(
+                SelectSelectorConfig(options=providers, mode=SelectSelectorMode.DROPDOWN)
+            )
+        return self.async_show_form(
+            step_id="eos",
+            data_schema=self.add_suggested_values_to_schema(
+                probatio.Schema(schema), self.config_entry.options
             ),
         )
 

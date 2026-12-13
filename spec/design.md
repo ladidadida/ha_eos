@@ -208,5 +208,11 @@ plan; batteries and vehicles get a planned state of charge.
 - Configuration via config flow, options flow and entity selectors. No custom frontend.
 - HA is meant to be the only UI; EOS settings such as horizon, slot size and forecast providers are
   set from HA where possible.
+- The options flow has a second step for EOS settings: horizon (`optimization/horizon_hours`), time
+  step (`optimization/interval_sec`, 900 or 3600), the provider of `pvforecast`, `elecprice`,
+  `feedintariff`, `load` and `weather` (choices read from `<section>/providers` of the running
+  EOS) and whether the HA location is written to `general/latitude` and `general/longitude`.
+  Empty fields leave EOS unchanged. Provider parameters (PV planes, tokens, fixed prices) stay in
+  EOS for now.
 - Status, current setpoints, plan, forecasts and user targets (charge target, departure time) as
   native HA entities with `unique_id`.

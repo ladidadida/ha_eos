@@ -24,7 +24,9 @@ from .const import (
     CONF_GRID_CHARGE_POWER_ENTITY,
     CONF_GRID_EXPORT_ENTITY,
     CONF_GRID_IMPORT_ENTITY,
+    CONF_HORIZON_HOURS,
     CONF_IMPORT_LIMIT_W,
+    CONF_INTERVAL_SEC,
     CONF_INVERTER,
     CONF_LOAD_ENTITY,
     CONF_MAX_AC_CHARGE_POWER_W,
@@ -41,14 +43,17 @@ from .const import (
     CONF_PV_CHARGE_ENABLE_ENTITY,
     CONF_PV_ENERGY_ENTITY,
     CONF_SOC_ENTITY,
+    CONF_USE_HA_LOCATION,
     CONF_VEHICLE,
     DOMAIN,
     LOGGER,
     PHASE_VOLTAGE_V,
+    PROVIDER_SECTIONS,
     SUBENTRY_BATTERY,
     SUBENTRY_INVERTER,
     SUBENTRY_VEHICLE,
     SUBENTRY_WALLBOX,
+    provider_option,
 )
 
 METER_GRID_IMPORT: Final = f"{DOMAIN}-grid-import-emr"
@@ -155,6 +160,8 @@ class Site:
     import_limit_w: float | None = None
     export_limit_w: float | None = None
     meters: Mapping[str, str] = field(default_factory=dict)
+    settings: Mapping[str, Any] = field(default_factory=dict)
+    use_ha_location: bool = True
 
     @property
     def storages(self) -> tuple[Battery | Vehicle, ...]:
@@ -272,6 +279,19 @@ def _float(value: Any) -> float | None:
     return None if value is None else float(value)
 
 
+def eos_settings(options: Mapping[str, Any]) -> dict[str, Any]:
+    """EOS settings chosen in the options, by configuration path; unset ones are left out."""
+    settings: dict[str, Any] = {}
+    if options.get(CONF_HORIZON_HOURS):
+        settings["optimization/horizon_hours"] = int(options[CONF_HORIZON_HOURS])
+    if options.get(CONF_INTERVAL_SEC):
+        settings["optimization/interval_sec"] = int(options[CONF_INTERVAL_SEC])
+    for section in PROVIDER_SECTIONS:
+        if provider := options.get(provider_option(section)):
+            settings[f"{section}/provider"] = provider
+    return settings
+
+
 def build_site(entry: ConfigEntry) -> Site:
     inverters: list[Inverter] = []
     batteries: list[Battery] = []
@@ -362,4 +382,6 @@ def build_site(entry: ConfigEntry) -> Site:
         import_limit_w=_float(options.get(CONF_IMPORT_LIMIT_W)),
         export_limit_w=_float(options.get(CONF_EXPORT_LIMIT_W)),
         meters=meters,
+        settings=eos_settings(options),
+        use_ha_location=bool(options.get(CONF_USE_HA_LOCATION, True)),
     )

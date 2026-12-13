@@ -54,4 +54,14 @@ CONF_GRID_IMPORT_ENTITY: Final = "grid_import_energy_entity"
 CONF_GRID_EXPORT_ENTITY: Final = "grid_export_energy_entity"
 CONF_LOAD_ENTITY: Final = "load_energy_entity"
 CONF_RUN_INTERVAL_MIN: Final = "run_interval_min"
+CONF_HORIZON_HOURS: Final = "horizon_hours"
+CONF_INTERVAL_SEC: Final = "interval_sec"
+CONF_USE_HA_LOCATION: Final = "use_ha_location"
+PROVIDER_SECTIONS: Final = ("pvforecast", "elecprice", "feedintariff", "load", "weather")
+
+
+def provider_option(section: str) -> str:
+    return f"{section}_provider"
+
+
 DEFAULT_RUN_INTERVAL_MIN: Final = 5

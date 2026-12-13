@@ -171,6 +171,11 @@ class EosRunner:
         )
         for name, keys in self.site.eos_meter_keys().items():
             await self.client.set_config_value(["measurement", name], keys)
+        for path, value in self.site.settings.items():
+            await self.client.set_config_value(path, value)
+        if self.site.use_ha_location:
+            await self.client.set_config_value("general/latitude", self.hass.config.latitude)
+            await self.client.set_config_value("general/longitude", self.hass.config.longitude)
         await self.client.set_config_value("ems/mode", "PREDICTION")
 
     @callback

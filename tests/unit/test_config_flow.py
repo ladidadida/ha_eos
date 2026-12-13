@@ -206,13 +206,51 @@ async def test_options_flow(
     await hass.async_block_till_done()
     result = await hass.config_entries.options.async_init(config_entry.entry_id)
     assert result["type"] is FlowResultType.FORM
+    optimization = mock_eos.get_config_value.return_value
+
+    def config_value(path: str | list[str]) -> object:
+        if isinstance(path, list) and path[-1] == "providers":
+            return ["ElecPriceAkkudoktor", "ElecPriceTibber"]
+        return optimization
+
+    mock_eos.get_config_value.side_effect = config_value
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"export_limit_w": 7000, "run_interval_min": 15}
     )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "eos"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {"interval_sec": "3600", "use_ha_location": True, "elecprice_provider": "ElecPriceTibber"},
+    )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
-    assert config_entry.options == {"export_limit_w": 7000, "run_interval_min": 15}
-    assert any(
-        c.args == ("devices/grid_connection/export_limit_w", 7000)
+    assert config_entry.options == {
+        "export_limit_w": 7000,
+        "run_interval_min": 15,
+        "interval_sec": "3600",
+        "use_ha_location": True,
+        "elecprice_provider": "ElecPriceTibber",
+    }
+    written = {
+        "/".join(c.args[0]) if isinstance(c.args[0], list) else c.args[0]: c.args[1]
         for c in mock_eos.set_config_value.call_args_list
-    )
+    }
+    assert written["devices/grid_connection/export_limit_w"] == 7000
+    assert written["optimization/interval_sec"] == 3600
+    assert written["elecprice/provider"] == "ElecPriceTibber"
+    assert written["general/latitude"] == hass.config.latitude
+    assert "optimization/horizon_hours" not in written
+
+
+async def test_options_flow_needs_eos(
+    hass: HomeAssistant, mock_eos: MockEos, config_entry: MockConfigEntry
+) -> None:
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    mock_eos.get_config_value.side_effect = EosConnectionError("down")
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "cannot_connect"

@@ -30,7 +30,7 @@
 ## Phase 4 – Operation
 
 - [x] User targets: charge target, departure time
-- [ ] EOS settings from HA (horizon, slot size, forecast providers)
+- [x] EOS settings from HA (horizon, slot size, forecast providers)
 - [ ] Publish `eos-client` to PyPI and add it to the manifest `requirements`
 - [ ] HACS release
 
@@ -41,5 +41,6 @@
 - Historical import from the HA recorder
 - Dynamic vehicle ↔ wallbox assignment (e.g. RFID tag)
 - Phase switching controlled by the integration
+- Provider parameters (PV planes, tokens, fixed prices) from HA
 - Apply instructions exactly at slot boundaries
 - Additional operating modes (instant charging, PV surplus only, manual override)
