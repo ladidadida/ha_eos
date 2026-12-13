@@ -16,6 +16,7 @@ dependencies = ["aiohttp>=3.11", "packaging>=23"]
 
 [project.urls]
 Repository = "https://github.com/ladidadida/ha_eos"
+Issues = "https://github.com/ladidadida/ha_eos/issues"
 
 [build-system]
 requires = ["hatchling", "hatch-vcs"]

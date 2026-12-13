@@ -4,7 +4,9 @@ Home Assistant integration for [Akkudoktor EOS](https://github.com/Akkudoktor-EO
 EOS optimizes batteries, electric vehicles and other loads; the integration provides measurements
 from Home Assistant and executes the EOS schedules.
 
-Status: planning. Design and roadmap are in [`spec/`](spec/).
+Unofficial community project, not developed or endorsed by Akkudoktor or the EOS project.
+
+Status: pre-release, being tested. Design and roadmap are in [`spec/`](spec/).
 
 Requires EOS ≥ v0.4.0 (OHMRAKEL42 optimizer). Development tracks EOS `main`.
 
@@ -41,11 +43,17 @@ EOS responses (trim `solution.json` afterwards).
 
 After changing `bam.yaml`: `uv run bam --ci-output .github/workflows/ci.yml`.
 
+## Releasing
+
+Client and integration share one version. A tag `vX.Y.Z` publishes `eos-client` to PyPI (trusted
+publishing, environment `pypi`) and then creates the GitHub release that HACS installs.
+
+1. Set `version` to `X.Y.Z` and `requirements` to `["eos-client==X.Y.Z"]` in
+   `custom_components/ha_eos/manifest.json`; `scripts/check_release.py vX.Y.Z` checks both.
+2. Commit, tag `vX.Y.Z`, push the tag.
+
 ## Open questions
 
-- Which further EOS settings (horizon, slot size, forecast providers) are managed from HA
-- Mapping of operation modes to HA actuators, minimum mappings per device
-- What the fallback does per device after plan expiry
 - Further triggers for re-optimization (after practical testing)
 - Power groups beyond the grid connection
 
