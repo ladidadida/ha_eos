@@ -11,6 +11,25 @@ Status: pre-release, being tested. Design and roadmap are in [`spec/`](spec/).
 
 Requires EOS ≥ v0.4.0 (OHMRAKEL42 optimizer). Development tracks EOS `main`.
 
+## Setup
+
+1. Add the integration with the URL of EOS. Every form field has a help text.
+2. Grid connection and meters: the integration's options. Meters are cumulative energy sensors
+   (kWh), not power sensors (W).
+3. Add devices from the integration page:
+   - **Inverter** for every PV inverter and every battery inverter. Its nominal power is the AC
+     output from the type plate, not the module peak power in kWp; the PV planes (kWp, tilt,
+     azimuth) are set in EOS.
+   - **Battery**, assigned to its own inverter. An AC coupled battery and a separate PV inverter
+     are two inverters.
+   - **Electric vehicle** and its **wallbox**.
+4. Leave the setpoints and switches of batteries and wallboxes empty at first. The Planned …
+   sensors show what the integration would do. Once they look right, add the setpoints and turn
+   on the device's Control switch.
+
+The integration takes over the device configuration in EOS. Keep the EOS Home Assistant adapter
+switched off.
+
 ## Layout
 
 - `custom_components/ha_eos/`: the Home Assistant integration (domain `ha_eos`)

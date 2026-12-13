@@ -4,12 +4,8 @@
       "user": {
         "title": "Connect to EOS",
         "description": "Enter the URL of the EOS REST server. EOS {min_version} or newer is required.\n\nThe integration takes over the device configuration in EOS: devices configured directly in EOS are replaced by the devices you add here.",
-        "data": {
-          "url": "URL"
-        },
-        "data_description": {
-          "url": "For example http://localhost:8503 or the address of the EOS add-on."
-        }
+        "data": { "url": "URL" },
+        "data_description": { "url": "For example http://localhost:8503 or the address of the EOS add-on." }
       }
     },
     "error": {
@@ -19,9 +15,7 @@
       "unsupported_version": "This EOS version is not supported. EOS {min_version} or newer is required.",
       "unknown": "Unexpected error."
     },
-    "abort": {
-      "already_configured": "This EOS server is already configured."
-    }
+    "abort": { "already_configured": "This EOS server is already configured." }
   },
   "options": {
     "step": {
@@ -36,9 +30,12 @@
           "run_interval_min": "Optimization interval"
         },
         "data_description": {
-          "grid_import_energy_entity": "Cumulative energy meter, e.g. kWh.",
-          "load_energy_entity": "Cumulative household consumption, used by EOS to adapt the load forecast.",
-          "run_interval_min": "Runs are also started when a vehicle is plugged in or out."
+          "import_limit_w": "Maximum power drawn from the grid, e.g. set by the main fuse. Empty: no limit.",
+          "export_limit_w": "Maximum power fed into the grid, e.g. a feed-in cap. PV above it is curtailed. Empty: no limit.",
+          "grid_import_energy_entity": "Optional. Cumulative energy meter in kWh, Wh or MWh (not a power sensor in W) counting energy drawn from the grid.",
+          "grid_export_energy_entity": "Optional. Cumulative energy meter counting energy fed into the grid.",
+          "load_energy_entity": "Optional. Cumulative household consumption without battery and vehicle charging. EOS uses it to adapt the load forecast to your household.",
+          "run_interval_min": "How often an optimization runs. Runs also start when a vehicle is plugged in or out and when a charge target changes."
         }
       },
       "eos": {
@@ -53,12 +50,20 @@
           "feedintariff_provider": "Feed-in tariff provider",
           "load_provider": "Load forecast provider",
           "weather_provider": "Weather provider"
+        },
+        "data_description": {
+          "horizon_hours": "How far ahead EOS plans. Forecasts and prices must reach that far.",
+          "interval_sec": "Length of one planning step. 15 minutes suits tariffs with quarter-hour prices.",
+          "use_ha_location": "Writes the latitude and longitude of Home Assistant to EOS. They are needed for PV and weather forecasts.",
+          "pvforecast_provider": "Source of the PV forecast. Its parameters, e.g. the PV planes with peak power in kWp, tilt and azimuth, are set in EOS.",
+          "elecprice_provider": "Source of the electricity prices.",
+          "feedintariff_provider": "Source of the feed-in tariff.",
+          "load_provider": "Source of the household load forecast.",
+          "weather_provider": "Source of the weather forecast."
         }
       }
     },
-    "abort": {
-      "cannot_connect": "Failed to connect to EOS."
-    }
+    "abort": { "cannot_connect": "Failed to connect to EOS." }
   },
   "config_subentries": {
     "inverter": {
@@ -67,12 +72,18 @@
       "step": {
         "user": {
           "title": "Add inverter",
-          "description": "A battery needs its own inverter. An inverter without a battery serves PV only.",
+          "description": "Add every inverter: PV inverters and battery inverters. A battery needs an inverter of its own; an inverter without a battery serves PV only. A battery with its own inverter (AC coupled) and a separate PV inverter are two inverters.",
           "data": {
             "name": "Name",
             "nominal_power_w": "Nominal AC power",
             "max_ac_charge_power_w": "Maximum AC charging power",
             "pv_energy_entity": "PV production meter"
+          },
+          "data_description": {
+            "name": "Becomes the device ID in EOS and cannot be changed later.",
+            "nominal_power_w": "Maximum AC output of the inverter from its type plate or data sheet, e.g. 10000 W for a 10 kW inverter. Not the peak power of the PV modules in kWp: that belongs to the PV forecast in EOS.",
+            "max_ac_charge_power_w": "Only for an inverter with a battery: the power at which it can charge the battery from the grid, if lower than the nominal power. Leave empty otherwise. Grid charging also needs a grid charging setpoint on the battery.",
+            "pv_energy_entity": "Optional. Cumulative energy meter of the PV energy of this inverter, e.g. Total yield in kWh. Not a power sensor in W, and it must not count battery discharge. EOS uses it to calibrate its PV forecast. Leave empty for an inverter without PV."
           }
         },
         "reconfigure": {
@@ -81,6 +92,11 @@
             "nominal_power_w": "Nominal AC power",
             "max_ac_charge_power_w": "Maximum AC charging power",
             "pv_energy_entity": "PV production meter"
+          },
+          "data_description": {
+            "nominal_power_w": "Maximum AC output of the inverter from its type plate or data sheet, e.g. 10000 W for a 10 kW inverter. Not the peak power of the PV modules in kWp: that belongs to the PV forecast in EOS.",
+            "max_ac_charge_power_w": "Only for an inverter with a battery: the power at which it can charge the battery from the grid, if lower than the nominal power. Leave empty otherwise. Grid charging also needs a grid charging setpoint on the battery.",
+            "pv_energy_entity": "Optional. Cumulative energy meter of the PV energy of this inverter, e.g. Total yield in kWh. Not a power sensor in W, and it must not count battery discharge. EOS uses it to calibrate its PV forecast. Leave empty for an inverter without PV."
           }
         }
       },
@@ -112,12 +128,21 @@
             "export_power_entity": "Grid export power setpoint"
           },
           "data_description": {
-            "grid_charge_power_entity": "Number entity taking the grid charging power. Without it EOS plans no grid charging.",
-            "discharge_limit_entity": "Number entity taking the maximum discharge power. Without it EOS only allows or forbids discharging.",
-            "discharge_enable_entity": "Switch allowing discharging.",
-            "pv_charge_enable_entity": "Switch allowing charging from PV surplus. Without it PV charging stays on.",
-            "export_power_entity": "Number entity taking the battery's grid export power. Without it EOS plans no battery export."
-          }
+            "name": "Becomes the device ID in EOS and cannot be changed later.",
+            "inverter": "The inverter that charges and discharges this battery. A battery with its own inverter (AC coupled) gets an inverter of its own.",
+            "capacity_wh": "Usable capacity in Wh, e.g. 10000 for 10 kWh.",
+            "max_charge_power_w": "Highest charging power of the battery in W.",
+            "max_discharge_power_w": "Highest discharging power of the battery in W.",
+            "min_soc": "EOS never plans to discharge below this state of charge.",
+            "max_soc": "EOS never plans to charge above this state of charge.",
+            "soc_entity": "Sensor with the current state of charge in %.",
+            "grid_charge_power_entity": "Optional. Number entity taking the grid charging power. Without it EOS plans no grid charging.",
+            "discharge_limit_entity": "Optional. Number entity taking the maximum discharge power. Without it EOS only allows or forbids discharging.",
+            "discharge_enable_entity": "Optional. Switch that is on while discharging is allowed.",
+            "pv_charge_enable_entity": "Optional. Switch allowing charging from PV surplus. Without it PV charging stays on.",
+            "export_power_entity": "Optional. Number entity taking the battery's grid export power. Without it EOS plans no battery export."
+          },
+          "description": "Nothing is controlled until you turn on the Control switch of the battery. Until then the integration only shows what it would do as Planned … sensors, so you can check the plan first."
         },
         "reconfigure": {
           "title": "Battery {device_id}",
@@ -136,12 +161,20 @@
             "export_power_entity": "Grid export power setpoint"
           },
           "data_description": {
-            "grid_charge_power_entity": "Number entity taking the grid charging power. Without it EOS plans no grid charging.",
-            "discharge_limit_entity": "Number entity taking the maximum discharge power. Without it EOS only allows or forbids discharging.",
-            "discharge_enable_entity": "Switch allowing discharging.",
-            "pv_charge_enable_entity": "Switch allowing charging from PV surplus. Without it PV charging stays on.",
-            "export_power_entity": "Number entity taking the battery's grid export power. Without it EOS plans no battery export."
-          }
+            "inverter": "The inverter that charges and discharges this battery. A battery with its own inverter (AC coupled) gets an inverter of its own.",
+            "capacity_wh": "Usable capacity in Wh, e.g. 10000 for 10 kWh.",
+            "max_charge_power_w": "Highest charging power of the battery in W.",
+            "max_discharge_power_w": "Highest discharging power of the battery in W.",
+            "min_soc": "EOS never plans to discharge below this state of charge.",
+            "max_soc": "EOS never plans to charge above this state of charge.",
+            "soc_entity": "Sensor with the current state of charge in %.",
+            "grid_charge_power_entity": "Optional. Number entity taking the grid charging power. Without it EOS plans no grid charging.",
+            "discharge_limit_entity": "Optional. Number entity taking the maximum discharge power. Without it EOS only allows or forbids discharging.",
+            "discharge_enable_entity": "Optional. Switch that is on while discharging is allowed.",
+            "pv_charge_enable_entity": "Optional. Switch allowing charging from PV surplus. Without it PV charging stays on.",
+            "export_power_entity": "Optional. Number entity taking the battery's grid export power. Without it EOS plans no battery export."
+          },
+          "description": "Nothing is controlled until you turn on the Control switch of the battery. Until then the integration only shows what it would do as Planned … sensors, so you can check the plan first."
         }
       },
       "error": {
@@ -168,7 +201,11 @@
             "plugged_entity": "Plugged in"
           },
           "data_description": {
-            "plugged_entity": "On while the vehicle is plugged in. Without it the vehicle counts as always plugged in."
+            "name": "Becomes the device ID in EOS and cannot be changed later.",
+            "capacity_wh": "Usable battery capacity in Wh, e.g. 58000 for 58 kWh.",
+            "max_charge_power_w": "Highest AC charging power of the vehicle (onboard charger), e.g. 11000 W. The wallbox limit applies as well.",
+            "soc_entity": "Sensor with the vehicle's state of charge in %. Needed to plan towards a charge target.",
+            "plugged_entity": "Optional. On while the vehicle is plugged in. Without it the vehicle counts as always plugged in."
           }
         },
         "reconfigure": {
@@ -178,6 +215,12 @@
             "max_charge_power_w": "Maximum charging power",
             "soc_entity": "State of charge sensor",
             "plugged_entity": "Plugged in"
+          },
+          "data_description": {
+            "capacity_wh": "Usable battery capacity in Wh, e.g. 58000 for 58 kWh.",
+            "max_charge_power_w": "Highest AC charging power of the vehicle (onboard charger), e.g. 11000 W. The wallbox limit applies as well.",
+            "soc_entity": "Sensor with the vehicle's state of charge in %. Needed to plan towards a charge target.",
+            "plugged_entity": "Optional. On while the vehicle is plugged in. Without it the vehicle counts as always plugged in."
           }
         }
       },
@@ -207,14 +250,19 @@
             "fallback": "Without a valid plan"
           },
           "data_description": {
+            "name": "Becomes the device ID in EOS and cannot be changed later.",
             "vehicle": "The vehicle charged at this wallbox. Each vehicle can have one wallbox.",
-            "connected_entity": "On while a vehicle is connected. Takes precedence over the vehicle's own plug state.",
-            "current_setpoint_entity": "Number entity taking the charging current in A.",
+            "connected_entity": "Optional. On while a vehicle is connected. Takes precedence over the vehicle's own plug state.",
+            "charging_power_entity": "Optional. Power sensor of the wallbox in W. Not used yet.",
+            "current_setpoint_entity": "Number entity taking the charging current in A. A current or a power setpoint is required.",
             "power_setpoint_entity": "Number entity taking the charging power in W. Required for automatic phase switching.",
-            "enable_entity": "Switch that starts and stops charging.",
-            "phases": "Automatic: the wallbox switches between 1 and 3 phases itself, following the power setpoint.",
+            "enable_entity": "Optional. Switch that starts and stops charging. Without it charging is stopped by a setpoint of 0.",
+            "phases": "Phases the wallbox charges with. Automatic: the wallbox switches between 1 and 3 phases itself, following the power setpoint.",
+            "min_current_a": "Lowest charging current per phase the wallbox and vehicle accept, usually 6 A.",
+            "max_current_a": "Highest charging current per phase, limited by the wallbox, its fuse and the vehicle, e.g. 16 A for 11 kW.",
             "fallback": "What the wallbox does while it is controlled and no valid plan exists, e.g. EOS is unreachable until the plan expires."
-          }
+          },
+          "description": "Nothing is controlled until you turn on the Control switch of the wallbox. Until then the integration only shows what it would do as Planned … sensors, so you can check the plan first."
         },
         "reconfigure": {
           "title": "Wallbox {device_id}",
@@ -232,13 +280,17 @@
           },
           "data_description": {
             "vehicle": "The vehicle charged at this wallbox. Each vehicle can have one wallbox.",
-            "connected_entity": "On while a vehicle is connected. Takes precedence over the vehicle's own plug state.",
-            "current_setpoint_entity": "Number entity taking the charging current in A.",
+            "connected_entity": "Optional. On while a vehicle is connected. Takes precedence over the vehicle's own plug state.",
+            "charging_power_entity": "Optional. Power sensor of the wallbox in W. Not used yet.",
+            "current_setpoint_entity": "Number entity taking the charging current in A. A current or a power setpoint is required.",
             "power_setpoint_entity": "Number entity taking the charging power in W. Required for automatic phase switching.",
-            "enable_entity": "Switch that starts and stops charging.",
-            "phases": "Automatic: the wallbox switches between 1 and 3 phases itself, following the power setpoint.",
+            "enable_entity": "Optional. Switch that starts and stops charging. Without it charging is stopped by a setpoint of 0.",
+            "phases": "Phases the wallbox charges with. Automatic: the wallbox switches between 1 and 3 phases itself, following the power setpoint.",
+            "min_current_a": "Lowest charging current per phase the wallbox and vehicle accept, usually 6 A.",
+            "max_current_a": "Highest charging current per phase, limited by the wallbox, its fuse and the vehicle, e.g. 16 A for 11 kW.",
             "fallback": "What the wallbox does while it is controlled and no valid plan exists, e.g. EOS is unreachable until the plan expires."
-          }
+          },
+          "description": "Nothing is controlled until you turn on the Control switch of the wallbox. Until then the integration only shows what it would do as Planned … sensors, so you can check the plan first."
         }
       },
       "error": {
@@ -255,25 +307,19 @@
     }
   },
   "selector": {
-    "interval_sec": {
-      "options": {
+    "interval_sec": { "options": {
         "900": "15 minutes",
         "3600": "1 hour"
-      }
-    },
-    "fallback": {
-      "options": {
+      } },
+    "fallback": { "options": {
         "stop": "Stop charging",
         "max": "Charge at maximum current"
-      }
-    },
-    "phases": {
-      "options": {
+      } },
+    "phases": { "options": {
         "1": "1 phase",
         "3": "3 phases",
         "auto": "Automatic"
-      }
-    }
+      } }
   },
   "entity": {
     "binary_sensor": {
@@ -281,19 +327,19 @@
       "planned_charging": { "name": "Planned charging" },
       "fallback_active": { "name": "Fallback active" }
     },
-    "button": {
-      "optimize": { "name": "Optimize now" }
-    },
+    "button": { "optimize": {
+        "name": "Optimize now"
+      } },
     "number": {
       "charge_target": { "name": "Charge target" },
       "charge_limit": { "name": "Charge limit" }
     },
-    "switch": {
-      "control": { "name": "Control" }
-    },
-    "time": {
-      "departure": { "name": "Departure time" }
-    },
+    "switch": { "control": {
+        "name": "Control"
+      } },
+    "time": { "departure": {
+        "name": "Departure time"
+      } },
     "sensor": {
       "last_optimization": { "name": "Last optimization" },
       "last_run": { "name": "Last run" },
