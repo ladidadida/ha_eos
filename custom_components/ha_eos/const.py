@@ -16,6 +16,7 @@ SUBENTRY_INVERTER: Final = "inverter"
 SUBENTRY_BATTERY: Final = "battery"
 SUBENTRY_VEHICLE: Final = "vehicle"
 SUBENTRY_WALLBOX: Final = "wallbox"
+SUBENTRY_PV_PLANE: Final = "pv_plane"
 
 CONF_DEVICE_ID: Final = "device_id"
 CONF_NOMINAL_POWER_W: Final = "nominal_power_w"
@@ -44,6 +45,9 @@ CONF_PHASES: Final = "phases"
 CONF_MIN_CURRENT_A: Final = "min_current_a"
 CONF_MAX_CURRENT_A: Final = "max_current_a"
 CONF_FALLBACK: Final = "fallback"
+CONF_PEAK_POWER_KWP: Final = "peak_power_kwp"
+CONF_TILT: Final = "tilt"
+CONF_AZIMUTH: Final = "azimuth"
 DEFAULT_MIN_CURRENT_A: Final = 6
 DEFAULT_MAX_CURRENT_A: Final = 16
 PHASE_VOLTAGE_V: Final = 230.0
@@ -57,7 +61,34 @@ CONF_RUN_INTERVAL_MIN: Final = "run_interval_min"
 CONF_HORIZON_HOURS: Final = "horizon_hours"
 CONF_INTERVAL_SEC: Final = "interval_sec"
 CONF_USE_HA_LOCATION: Final = "use_ha_location"
-PROVIDER_SECTIONS: Final = ("pvforecast", "elecprice", "feedintariff", "load", "weather")
+PROVIDER_SECTIONS: Final = ("pvforecast", "weather")
+CONF_TARIFF: Final = "tariff"
+CONF_PRICE_CT_KWH: Final = "price_ct_kwh"
+CONF_FEES_CT_KWH: Final = "fees_ct_kwh"
+CONF_VAT_PERCENT: Final = "vat_percent"
+CONF_BIDDING_ZONE: Final = "bidding_zone"
+CONF_TIBBER_TOKEN: Final = "tibber_token"
+CONF_FEED_IN_CT_KWH: Final = "feed_in_ct_kwh"
+CONF_YEAR_ENERGY_KWH: Final = "year_energy_kwh"
+DEFAULT_BIDDING_ZONE: Final = "DE-LU"
+BIDDING_ZONES: Final = (
+    "AT",
+    "BE",
+    "CH",
+    "CZ",
+    "DE-LU",
+    "DE-AT-LU",
+    "DK1",
+    "DK2",
+    "FR",
+    "HU",
+    "IT-NORTH",
+    "NL",
+    "NO2",
+    "PL",
+    "SE4",
+    "SI",
+)
 
 
 def provider_option(section: str) -> str:

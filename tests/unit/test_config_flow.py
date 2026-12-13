@@ -210,7 +210,7 @@ async def test_options_flow(
 
     def config_value(path: str | list[str]) -> object:
         if isinstance(path, list) and path[-1] == "providers":
-            return ["ElecPriceAkkudoktor", "ElecPriceTibber"]
+            return ["PVForecastAkkudoktor", "OpenMeteo"]
         return optimization
 
     mock_eos.get_config_value.side_effect = config_value
@@ -221,7 +221,15 @@ async def test_options_flow(
     assert result["step_id"] == "eos"
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {"interval_sec": "3600", "use_ha_location": True, "elecprice_provider": "ElecPriceTibber"},
+        {"interval_sec": "3600", "use_ha_location": True, "weather_provider": "OpenMeteo"},
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "tariff"
+    tariff = {"tariff": "tibber", "bidding_zone": "DE-LU", "feed_in_ct_kwh": 8.1}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], tariff)
+    assert result["errors"] == {"tibber_token": "token_required"}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {**tariff, "tibber_token": "secret"}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
@@ -230,7 +238,9 @@ async def test_options_flow(
         "run_interval_min": 15,
         "interval_sec": "3600",
         "use_ha_location": True,
-        "elecprice_provider": "ElecPriceTibber",
+        "weather_provider": "OpenMeteo",
+        **tariff,
+        "tibber_token": "secret",
     }
     written = {
         "/".join(c.args[0]) if isinstance(c.args[0], list) else c.args[0]: c.args[1]
@@ -238,7 +248,10 @@ async def test_options_flow(
     }
     assert written["devices/grid_connection/export_limit_w"] == 7000
     assert written["optimization/interval_sec"] == 3600
+    assert written["weather/provider"] == "OpenMeteo"
+    assert written["elecprice/tibber/access_token"] == "secret"
     assert written["elecprice/provider"] == "ElecPriceTibber"
+    assert written["feedintariff/provider"] == "FeedInTariffFixed"
     assert written["general/latitude"] == hass.config.latitude
     assert "optimization/horizon_hours" not in written
 
@@ -254,3 +267,44 @@ async def test_options_flow_needs_eos(
     result = await hass.config_entries.options.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "cannot_connect"
+
+
+async def test_add_pv_plane(
+    hass: HomeAssistant, mock_eos: MockEos, empty_entry: MockConfigEntry
+) -> None:
+    empty_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(empty_entry.entry_id)
+    await hass.async_block_till_done()
+
+    result = await _start_subentry(hass, empty_entry, "pv_plane")
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "no_inverter"
+
+    result = await _start_subentry(hass, empty_entry, "inverter")
+    await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"name": "PV", "nominal_power_w": 6000}
+    )
+    await hass.async_block_till_done()
+    result = await _start_subentry(hass, empty_entry, "pv_plane")
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"],
+        {"name": "South", "inverter": "pv", "peak_power_kwp": 7.9, "tilt": 35, "azimuth": 180},
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+
+    written = {
+        c.args[0]: c.args[1]
+        for c in mock_eos.set_config_value.call_args_list
+        if isinstance(c.args[0], str)
+    }
+    assert written["pvforecast/planes"] == [
+        {
+            "name": "South",
+            "peakpower": 7.9,
+            "surface_tilt": 35,
+            "surface_azimuth": 179.99,
+            "inverter_paco": 6000,
+        }
+    ]
+    assert written["pvforecast/provider"] == "PVForecastForecastSolar"

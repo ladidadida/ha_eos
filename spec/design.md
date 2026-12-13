@@ -209,10 +209,22 @@ plan; batteries and vehicles get a planned state of charge.
 - HA is meant to be the only UI; EOS settings such as horizon, slot size and forecast providers are
   set from HA where possible.
 - The options flow has a second step for EOS settings: horizon (`optimization/horizon_hours`), time
-  step (`optimization/interval_sec`, 900 or 3600), the provider of `pvforecast`, `elecprice`,
-  `feedintariff`, `load` and `weather` (choices read from `<section>/providers` of the running
-  EOS) and whether the HA location is written to `general/latitude` and `general/longitude`.
-  Empty fields leave EOS unchanged. Provider parameters (PV planes, tokens, fixed prices) stay in
-  EOS for now.
+  step (`optimization/interval_sec`, 900 or 3600), the provider of `pvforecast` and `weather`
+  (choices read from `<section>/providers` of the running EOS) and whether the HA location is
+  written to `general/latitude` and `general/longitude`. Empty fields leave EOS unchanged.
+- A third step sets tariff and consumption, written as provider parameters before the provider:
+  - Tariff "configured in EOS" leaves `elecprice` and `elecfee` alone. "Fixed" writes one all-day
+    window to `ElecPriceFixed` and clears `elecfee/provider`. "Dynamic" uses `ElecPriceEnergyCharts`
+    (bidding zone) plus `ElecFeeFixed` with fees per kWh and VAT in percent. "Tibber" writes the
+    access token and clears `elecfee/provider`, as Tibber prices include fees.
+  - Feed-in tariff: `FeedInTariffFixed`, one all-day window.
+  - Yearly consumption: `LoadAkkudoktor`, or `LoadAkkudoktorAdjusted` when a household
+    consumption meter is mapped.
+  - Prices are entered in cents and written in currency units per kWh.
+- PV planes are subentries (inverter, kWp, tilt, azimuth clockwise from north). They replace
+  `pvforecast/planes`, with `inverter_paco` from the inverter's nominal power; without a chosen
+  PV provider `PVForecastForecastSolar` is set (no account, cached for an hour, so within the
+  free rate limit). Due south is written as 179.99°: api.akkudoktor.net rejects the azimuth 0
+  EOS sends for 180° (EOS #1571). No planes: `pvforecast` stays as configured in EOS.
 - Status, current setpoints, plan, forecasts and user targets (charge target, departure time) as
   native HA entities with `unique_id`.

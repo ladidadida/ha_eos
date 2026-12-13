@@ -8,9 +8,13 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.ha_eos.site import (
     METER_GRID_IMPORT,
+    Inverter,
     Phases,
+    PvPlane,
     build_site,
+    eos_settings,
     pv_meter_key,
+    tariff_settings,
 )
 from tests.common import GRID_IMPORT, PV_INV1
 
@@ -110,3 +114,54 @@ def test_meter_keys(config_entry: MockConfigEntry, empty_entry: MockConfigEntry)
         "pv_production_emr_keys": [pv_meter_key("inv1")],
     }
     assert set(build_site(empty_entry).eos_meter_keys().values()) == {None}
+
+
+def _day(value: float) -> dict[str, object]:
+    return {"windows": [{"start_time": "00:00", "duration": "24 hours", "value": value}]}
+
+
+def test_tariff_configured_in_eos_is_left_alone() -> None:
+    assert tariff_settings({}) == {}
+    assert tariff_settings({"tariff": "eos", "price_ct_kwh": 30}) == {}
+
+
+def test_fixed_tariff() -> None:
+    settings = tariff_settings({"tariff": "fixed", "price_ct_kwh": 32.5, "feed_in_ct_kwh": 0})
+    assert settings == {
+        "elecprice/elecpricefixed/elecprice_marketprice_amt_kwh": _day(0.325),
+        "elecprice/provider": "ElecPriceFixed",
+        "elecfee/provider": None,
+        "feedintariff/feedintarifffixed/feed_in_tariff_amt_kwh": _day(0.0),
+        "feedintariff/provider": "FeedInTariffFixed",
+    }
+    assert list(settings).index("elecprice/provider") > 0
+
+
+def test_dynamic_tariff() -> None:
+    settings = tariff_settings(
+        {"tariff": "dynamic", "fees_ct_kwh": 18, "vat_percent": 19, "bidding_zone": "AT"}
+    )
+    assert settings == {
+        "elecprice/energycharts/bidding_zone": "AT",
+        "elecprice/provider": "ElecPriceEnergyCharts",
+        "elecfee/elecfeefixed/consumption_amt_kwh": _day(0.18),
+        "elecfee/elecfeefixed/consumption_percent_amt": _day(19.0),
+        "elecfee/provider": "ElecFeeFixed",
+    }
+
+
+def test_yearly_consumption_picks_the_adjusted_load_with_a_meter() -> None:
+    settings = tariff_settings({"year_energy_kwh": 3500})
+    assert settings["load/loadakkudoktor/loadakkudoktor_year_energy_kwh"] == 3500.0
+    assert settings["load/provider"] == "LoadAkkudoktor"
+    settings = tariff_settings({"year_energy_kwh": 3500, "load_energy_entity": "sensor.load"})
+    assert settings["load/provider"] == "LoadAkkudoktorAdjusted"
+
+
+def test_pv_planes_keep_a_chosen_provider() -> None:
+    inverter = Inverter(device_id="pv", name="PV", subentry_id="x", nominal_power_w=6000)
+    planes = (PvPlane("East", "pv", 4.0, 30, 90), PvPlane("West", "gone", 3.9, 30, 270))
+    settings = eos_settings({"pvforecast_provider": "PVForecastPVLib"}, planes, (inverter,))
+    assert [p["inverter_paco"] for p in settings["pvforecast/planes"]] == [6000, None]
+    assert settings["pvforecast/provider"] == "PVForecastPVLib"
+    assert "pvforecast/provider" not in eos_settings({}, (), (inverter,))

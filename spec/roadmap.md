@@ -31,6 +31,7 @@
 
 - [x] User targets: charge target, departure time
 - [x] EOS settings from HA (horizon, slot size, forecast providers)
+- [x] PV planes, tariff, feed-in tariff and yearly consumption from HA
 - [ ] Publish `eos-client` to PyPI and add it to the manifest `requirements`
 - [ ] HACS release
 
@@ -44,6 +45,6 @@
   energy charged since plug-in (wallbox energy meter) over the capacity, the target the energy over
   the capacity
 - Phase switching controlled by the integration
-- Provider parameters (PV planes, tokens, fixed prices) from HA
+- Parameters of further providers (time-of-use windows, Solcast, VRM, …) from HA
 - Apply instructions exactly at slot boundaries
 - Additional operating modes (instant charging, PV surplus only, manual override)

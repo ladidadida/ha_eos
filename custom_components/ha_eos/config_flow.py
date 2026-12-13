@@ -50,6 +50,9 @@ from eos_client import (
 )
 
 from .const import (
+    BIDDING_ZONES,
+    CONF_AZIMUTH,
+    CONF_BIDDING_ZONE,
     CONF_CAPACITY_WH,
     CONF_CHARGING_POWER_ENTITY,
     CONF_CONNECTED_ENTITY,
@@ -61,6 +64,8 @@ from .const import (
     CONF_EXPORT_LIMIT_W,
     CONF_EXPORT_POWER_ENTITY,
     CONF_FALLBACK,
+    CONF_FEED_IN_CT_KWH,
+    CONF_FEES_CT_KWH,
     CONF_GRID_CHARGE_POWER_ENTITY,
     CONF_GRID_EXPORT_ENTITY,
     CONF_GRID_IMPORT_ENTITY,
@@ -77,15 +82,23 @@ from .const import (
     CONF_MIN_CURRENT_A,
     CONF_MIN_SOC,
     CONF_NOMINAL_POWER_W,
+    CONF_PEAK_POWER_KWP,
     CONF_PHASES,
     CONF_PLUGGED_ENTITY,
     CONF_POWER_SETPOINT_ENTITY,
+    CONF_PRICE_CT_KWH,
     CONF_PV_CHARGE_ENABLE_ENTITY,
     CONF_PV_ENERGY_ENTITY,
     CONF_RUN_INTERVAL_MIN,
     CONF_SOC_ENTITY,
+    CONF_TARIFF,
+    CONF_TIBBER_TOKEN,
+    CONF_TILT,
     CONF_USE_HA_LOCATION,
+    CONF_VAT_PERCENT,
     CONF_VEHICLE,
+    CONF_YEAR_ENERGY_KWH,
+    DEFAULT_BIDDING_ZONE,
     DEFAULT_MAX_CURRENT_A,
     DEFAULT_MIN_CURRENT_A,
     DEFAULT_RUN_INTERVAL_MIN,
@@ -95,11 +108,12 @@ from .const import (
     PROVIDER_SECTIONS,
     SUBENTRY_BATTERY,
     SUBENTRY_INVERTER,
+    SUBENTRY_PV_PLANE,
     SUBENTRY_VEHICLE,
     SUBENTRY_WALLBOX,
     provider_option,
 )
-from .site import Fallback, Phases
+from .site import Fallback, Phases, Tariff
 
 URL_SCHEMA = probatio.Schema(
     {probatio.Required(CONF_URL): TextSelector(TextSelectorConfig(type=TextSelectorType.URL))}
@@ -177,6 +191,7 @@ class EosConfigFlow(ConfigFlow, domain=DOMAIN):
             SUBENTRY_BATTERY: BatterySubentryFlow,
             SUBENTRY_VEHICLE: VehicleSubentryFlow,
             SUBENTRY_WALLBOX: WallboxSubentryFlow,
+            SUBENTRY_PV_PLANE: PvPlaneSubentryFlow,
         }
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -249,7 +264,8 @@ class EosOptionsFlow(OptionsFlow):
 
     async def async_step_eos(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
-            return self.async_create_entry(data={**self._options, **user_input})
+            self._options = {**self._options, **user_input}
+            return await self.async_step_tariff()
         if not self._providers:
             client = EosClient(async_get_clientsession(self.hass), self.config_entry.data[CONF_URL])
             try:
@@ -281,6 +297,77 @@ class EosOptionsFlow(OptionsFlow):
                 probatio.Schema(schema), self.config_entry.options
             ),
         )
+
+    async def async_step_tariff(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            errors = _validate_tariff(user_input)
+            if not errors:
+                return self.async_create_entry(data={**self._options, **user_input})
+        return self.async_show_form(
+            step_id="tariff",
+            data_schema=self.add_suggested_values_to_schema(
+                TARIFF_SCHEMA, user_input or self.config_entry.options
+            ),
+            errors=errors,
+        )
+
+
+def _cents_per_kwh() -> NumberSelector:
+    return NumberSelector(
+        NumberSelectorConfig(
+            min=0, max=500, step=0.01, unit_of_measurement="ct/kWh", mode=NumberSelectorMode.BOX
+        )
+    )
+
+
+TARIFF_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(CONF_TARIFF, default=Tariff.EOS.value): SelectSelector(
+            SelectSelectorConfig(
+                options=[t.value for t in Tariff],
+                translation_key=CONF_TARIFF,
+                mode=SelectSelectorMode.LIST,
+            )
+        ),
+        probatio.Optional(CONF_PRICE_CT_KWH): _cents_per_kwh(),
+        probatio.Optional(CONF_FEES_CT_KWH): _cents_per_kwh(),
+        probatio.Optional(CONF_VAT_PERCENT): NumberSelector(
+            NumberSelectorConfig(
+                min=0,
+                max=100,
+                step=0.1,
+                unit_of_measurement=PERCENTAGE,
+                mode=NumberSelectorMode.BOX,
+            )
+        ),
+        probatio.Optional(CONF_BIDDING_ZONE, default=DEFAULT_BIDDING_ZONE): SelectSelector(
+            SelectSelectorConfig(options=list(BIDDING_ZONES), mode=SelectSelectorMode.DROPDOWN)
+        ),
+        probatio.Optional(CONF_TIBBER_TOKEN): TextSelector(
+            TextSelectorConfig(type=TextSelectorType.PASSWORD)
+        ),
+        probatio.Optional(CONF_FEED_IN_CT_KWH): _cents_per_kwh(),
+        probatio.Optional(CONF_YEAR_ENERGY_KWH): NumberSelector(
+            NumberSelectorConfig(
+                min=0,
+                max=1_000_000,
+                step=1,
+                unit_of_measurement="kWh",
+                mode=NumberSelectorMode.BOX,
+            )
+        ),
+    }
+)
+
+
+def _validate_tariff(user_input: dict[str, Any]) -> dict[str, str]:
+    tariff = Tariff(user_input[CONF_TARIFF])
+    if tariff is Tariff.FIXED and user_input.get(CONF_PRICE_CT_KWH) is None:
+        return {CONF_PRICE_CT_KWH: "price_required"}
+    if tariff is Tariff.TIBBER and not user_input.get(CONF_TIBBER_TOKEN):
+        return {CONF_TIBBER_TOKEN: "token_required"}
+    return {}
 
 
 class _DeviceSubentryFlow(ConfigSubentryFlow):
@@ -405,6 +492,46 @@ class VehicleSubentryFlow(_DeviceSubentryFlow):
             probatio.Required(CONF_MAX_CHARGE_POWER_W): _watts(),
             probatio.Optional(CONF_SOC_ENTITY): _sensor(SensorDeviceClass.BATTERY),
             probatio.Optional(CONF_PLUGGED_ENTITY): PLUG_SELECTOR,
+        }
+
+
+class PvPlaneSubentryFlow(_DeviceSubentryFlow):
+    """A PV module area with one orientation, fed into one inverter."""
+
+    def _inverters(self) -> list[SelectOptionDict]:
+        return [
+            SelectOptionDict(value=s.data[CONF_DEVICE_ID], label=s.title)
+            for s in self._get_entry().subentries.values()
+            if s.subentry_type == SUBENTRY_INVERTER
+        ]
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        if not self._inverters():
+            return self.async_abort(reason="no_inverter")
+        return await super().async_step_user(user_input)
+
+    def _schema(self, device_id: str | None) -> dict[Any, Any]:
+        return {
+            probatio.Required(CONF_INVERTER): SelectSelector(
+                SelectSelectorConfig(options=self._inverters(), mode=SelectSelectorMode.DROPDOWN)
+            ),
+            probatio.Required(CONF_PEAK_POWER_KWP): NumberSelector(
+                NumberSelectorConfig(
+                    min=0.1,
+                    max=1000,
+                    step=0.01,
+                    unit_of_measurement="kWp",
+                    mode=NumberSelectorMode.BOX,
+                )
+            ),
+            probatio.Required(CONF_TILT, default=30): NumberSelector(
+                NumberSelectorConfig(min=0, max=90, step=1, unit_of_measurement="°")
+            ),
+            probatio.Required(CONF_AZIMUTH, default=180): NumberSelector(
+                NumberSelectorConfig(
+                    min=0, max=359, step=1, unit_of_measurement="°", mode=NumberSelectorMode.BOX
+                )
+            ),
         }
 
 

@@ -13,19 +13,25 @@ Requires EOS ≥ v0.4.0 (OHMRAKEL42 optimizer). Development tracks EOS `main`.
 
 ## Setup
 
+Everything EOS needs to plan is set in Home Assistant; nothing has to be configured in EOS itself.
+
 1. Add the integration with the URL of EOS. Every form field has a help text.
-2. Grid connection and meters: the integration's options. Meters are cumulative energy sensors
-   (kWh), not power sensors (W).
+2. Options of the integration:
+   - Grid connection and meters. Meters are cumulative energy sensors (kWh), not power sensors (W).
+   - EOS settings: horizon, time step, location, PV forecast and weather provider.
+   - Tariff and consumption: fixed, dynamic (exchange price plus fees and VAT) or Tibber, the
+     feed-in tariff and the yearly household consumption.
 3. Add devices from the integration page:
    - **Inverter** for every PV inverter and every battery inverter. Its nominal power is the AC
-     output from the type plate, not the module peak power in kWp; the PV planes (kWp, tilt,
-     azimuth) are set in EOS.
+     output from the type plate, not the module peak power in kWp.
+   - **PV plane** for every roof area with its own orientation: kWp, tilt and orientation. The PV
+     forecast uses Forecast.Solar (free, no account) unless another provider is chosen.
    - **Battery**, assigned to its own inverter. An AC coupled battery and a separate PV inverter
      are two inverters.
    - **Electric vehicle** and its **wallbox**.
-4. Leave the setpoints and switches of batteries and wallboxes empty at first. The Planned …
-   sensors show what the integration would do. Once they look right, add the setpoints and turn
-   on the device's Control switch.
+4. Nothing is controlled until a device's Control switch is turned on. Until then the Planned …
+   sensors show what the integration would do. A wallbox needs a current or power setpoint; it is
+   only written once Control is on.
 
 The integration takes over the device configuration in EOS. Keep the EOS Home Assistant adapter
 switched off.
@@ -54,6 +60,14 @@ uv run bam test-component
 The first optimization after an EOS update or with an empty `.eos/` compiles the optimizer with
 numba (about 40 s); the compiled code is cached in `.eos/cache/numba`, later runs take seconds.
 The live integration test overwrites the devices configured in that EOS.
+
+A second test configures an EOS without prior configuration from Home Assistant alone and needs
+internet access (Forecast.Solar, Energy-Charts):
+
+```bash
+EOS_PORT=8504 EOS_DIR=$(mktemp -d) scripts/eos-dev.sh
+EOS_FRESH_URL=http://127.0.0.1:8504 uv run bam --invalidate-cache test-component
+```
 
 Component tests are not cached reliably by bam, as they depend on the running EOS; use
 `uv run bam --invalidate-cache test-component` to force a rerun.

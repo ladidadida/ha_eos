@@ -10,6 +10,8 @@ from typing import Any, Final
 from homeassistant.config_entries import ConfigEntry
 
 from .const import (
+    CONF_AZIMUTH,
+    CONF_BIDDING_ZONE,
     CONF_CAPACITY_WH,
     CONF_CHARGING_POWER_ENTITY,
     CONF_CONNECTED_ENTITY,
@@ -21,6 +23,8 @@ from .const import (
     CONF_EXPORT_LIMIT_W,
     CONF_EXPORT_POWER_ENTITY,
     CONF_FALLBACK,
+    CONF_FEED_IN_CT_KWH,
+    CONF_FEES_CT_KWH,
     CONF_GRID_CHARGE_POWER_ENTITY,
     CONF_GRID_EXPORT_ENTITY,
     CONF_GRID_IMPORT_ENTITY,
@@ -37,20 +41,29 @@ from .const import (
     CONF_MIN_CURRENT_A,
     CONF_MIN_SOC,
     CONF_NOMINAL_POWER_W,
+    CONF_PEAK_POWER_KWP,
     CONF_PHASES,
     CONF_PLUGGED_ENTITY,
     CONF_POWER_SETPOINT_ENTITY,
+    CONF_PRICE_CT_KWH,
     CONF_PV_CHARGE_ENABLE_ENTITY,
     CONF_PV_ENERGY_ENTITY,
     CONF_SOC_ENTITY,
+    CONF_TARIFF,
+    CONF_TIBBER_TOKEN,
+    CONF_TILT,
     CONF_USE_HA_LOCATION,
+    CONF_VAT_PERCENT,
     CONF_VEHICLE,
+    CONF_YEAR_ENERGY_KWH,
+    DEFAULT_BIDDING_ZONE,
     DOMAIN,
     LOGGER,
     PHASE_VOLTAGE_V,
     PROVIDER_SECTIONS,
     SUBENTRY_BATTERY,
     SUBENTRY_INVERTER,
+    SUBENTRY_PV_PLANE,
     SUBENTRY_VEHICLE,
     SUBENTRY_WALLBOX,
     provider_option,
@@ -58,6 +71,8 @@ from .const import (
 
 METER_GRID_IMPORT: Final = f"{DOMAIN}-grid-import-emr"
 METER_GRID_EXPORT: Final = f"{DOMAIN}-grid-export-emr"
+DEFAULT_PV_PROVIDER: Final = "PVForecastForecastSolar"
+SOUTH_AZIMUTH_WORKAROUND: Final = 179.99
 METER_LOAD: Final = f"{DOMAIN}-load-emr"
 
 
@@ -116,6 +131,24 @@ class Phases(StrEnum):
     AUTO = "auto"
 
 
+class Tariff(StrEnum):
+    """Electricity price source; EOS keeps the price configuration made in EOS."""
+
+    EOS = "eos"
+    FIXED = "fixed"
+    DYNAMIC = "dynamic"
+    TIBBER = "tibber"
+
+
+@dataclass(frozen=True, slots=True)
+class PvPlane:
+    name: str
+    inverter_id: str
+    peak_power_kwp: float
+    tilt: float
+    azimuth: float
+
+
 @dataclass(frozen=True, slots=True)
 class Wallbox:
     device_id: str
@@ -157,6 +190,7 @@ class Site:
     batteries: tuple[Battery, ...] = ()
     vehicles: tuple[Vehicle, ...] = ()
     wallboxes: tuple[Wallbox, ...] = ()
+    planes: tuple[PvPlane, ...] = ()
     import_limit_w: float | None = None
     export_limit_w: float | None = None
     meters: Mapping[str, str] = field(default_factory=dict)
@@ -279,17 +313,107 @@ def _float(value: Any) -> float | None:
     return None if value is None else float(value)
 
 
-def eos_settings(options: Mapping[str, Any]) -> dict[str, Any]:
-    """EOS settings chosen in the options, by configuration path; unset ones are left out."""
+def _all_day(value: float) -> dict[str, Any]:
+    return {"windows": [{"start_time": "00:00", "duration": "24 hours", "value": value}]}
+
+
+def _cents(options: Mapping[str, Any], key: str) -> float:
+    return float(options.get(key) or 0) / 100
+
+
+def tariff_settings(options: Mapping[str, Any]) -> dict[str, Any]:
+    """Price, feed-in and load settings; parameters before the provider that needs them."""
+    settings: dict[str, Any] = {}
+    tariff = Tariff(options.get(CONF_TARIFF, Tariff.EOS))
+    if tariff is Tariff.FIXED:
+        settings["elecprice/elecpricefixed/elecprice_marketprice_amt_kwh"] = _all_day(
+            _cents(options, CONF_PRICE_CT_KWH)
+        )
+        settings["elecprice/provider"] = "ElecPriceFixed"
+        settings["elecfee/provider"] = None
+    elif tariff is Tariff.DYNAMIC:
+        settings["elecprice/energycharts/bidding_zone"] = options.get(
+            CONF_BIDDING_ZONE, DEFAULT_BIDDING_ZONE
+        )
+        settings["elecprice/provider"] = "ElecPriceEnergyCharts"
+        settings["elecfee/elecfeefixed/consumption_amt_kwh"] = _all_day(
+            _cents(options, CONF_FEES_CT_KWH)
+        )
+        settings["elecfee/elecfeefixed/consumption_percent_amt"] = _all_day(
+            float(options.get(CONF_VAT_PERCENT) or 0)
+        )
+        settings["elecfee/provider"] = "ElecFeeFixed"
+    elif tariff is Tariff.TIBBER:
+        settings["elecprice/tibber/access_token"] = options.get(CONF_TIBBER_TOKEN)
+        settings["elecprice/provider"] = "ElecPriceTibber"
+        settings["elecfee/provider"] = None
+    if options.get(CONF_FEED_IN_CT_KWH) is not None:
+        settings["feedintariff/feedintarifffixed/feed_in_tariff_amt_kwh"] = _all_day(
+            _cents(options, CONF_FEED_IN_CT_KWH)
+        )
+        settings["feedintariff/provider"] = "FeedInTariffFixed"
+    if options.get(CONF_YEAR_ENERGY_KWH):
+        settings["load/loadakkudoktor/loadakkudoktor_year_energy_kwh"] = float(
+            options[CONF_YEAR_ENERGY_KWH]
+        )
+        settings["load/provider"] = (
+            "LoadAkkudoktorAdjusted" if options.get(CONF_LOAD_ENTITY) else "LoadAkkudoktor"
+        )
+    return settings
+
+
+def _api_azimuth(azimuth: float) -> float:
+    # api.akkudoktor.net rejects due south, which EOS sends as azimuth 0 (EOS issue #1571).
+    return SOUTH_AZIMUTH_WORKAROUND if azimuth == 180 else azimuth
+
+
+def eos_settings(
+    options: Mapping[str, Any],
+    planes: tuple[PvPlane, ...] = (),
+    inverters: tuple[Inverter, ...] = (),
+) -> dict[str, Any]:
+    """EOS settings chosen in Home Assistant, by configuration path; unset ones are left out."""
     settings: dict[str, Any] = {}
     if options.get(CONF_HORIZON_HOURS):
         settings["optimization/horizon_hours"] = int(options[CONF_HORIZON_HOURS])
     if options.get(CONF_INTERVAL_SEC):
         settings["optimization/interval_sec"] = int(options[CONF_INTERVAL_SEC])
+    if planes:
+        nominal = {i.device_id: i.nominal_power_w for i in inverters}
+        settings["pvforecast/planes"] = [
+            {
+                "name": plane.name,
+                "peakpower": plane.peak_power_kwp,
+                "surface_tilt": plane.tilt,
+                "surface_azimuth": _api_azimuth(plane.azimuth),
+                "inverter_paco": int(nominal[plane.inverter_id])
+                if plane.inverter_id in nominal
+                else None,
+            }
+            for plane in planes
+        ]
+        if not options.get(provider_option("pvforecast")):
+            settings["pvforecast/provider"] = DEFAULT_PV_PROVIDER
     for section in PROVIDER_SECTIONS:
         if provider := options.get(provider_option(section)):
             settings[f"{section}/provider"] = provider
+    settings.update(tariff_settings(options))
     return settings
+
+
+def site_meters(options: Mapping[str, Any], inverters: list[Inverter]) -> dict[str, str]:
+    meters: dict[str, str] = {}
+    for key, conf in (
+        (METER_GRID_IMPORT, CONF_GRID_IMPORT_ENTITY),
+        (METER_GRID_EXPORT, CONF_GRID_EXPORT_ENTITY),
+        (METER_LOAD, CONF_LOAD_ENTITY),
+    ):
+        if options.get(conf):
+            meters[key] = options[conf]
+    for inverter in inverters:
+        if inverter.pv_energy_entity:
+            meters[pv_meter_key(inverter.device_id)] = inverter.pv_energy_entity
+    return meters
 
 
 def build_site(entry: ConfigEntry) -> Site:
@@ -297,6 +421,7 @@ def build_site(entry: ConfigEntry) -> Site:
     batteries: list[Battery] = []
     vehicles: list[Vehicle] = []
     wallboxes: list[Wallbox] = []
+    planes: list[PvPlane] = []
     for subentry in entry.subentries.values():
         data = subentry.data
         if subentry.subentry_type == SUBENTRY_INVERTER:
@@ -361,19 +486,19 @@ def build_site(entry: ConfigEntry) -> Site:
                 )
             )
 
-    options = entry.options
-    meters: dict[str, str] = {}
-    for key, conf in (
-        (METER_GRID_IMPORT, CONF_GRID_IMPORT_ENTITY),
-        (METER_GRID_EXPORT, CONF_GRID_EXPORT_ENTITY),
-        (METER_LOAD, CONF_LOAD_ENTITY),
-    ):
-        if options.get(conf):
-            meters[key] = options[conf]
-    for inverter in inverters:
-        if inverter.pv_energy_entity:
-            meters[pv_meter_key(inverter.device_id)] = inverter.pv_energy_entity
+        elif subentry.subentry_type == SUBENTRY_PV_PLANE:
+            planes.append(
+                PvPlane(
+                    name=subentry.title,
+                    inverter_id=data[CONF_INVERTER],
+                    peak_power_kwp=float(data[CONF_PEAK_POWER_KWP]),
+                    tilt=float(data[CONF_TILT]),
+                    azimuth=float(data[CONF_AZIMUTH]),
+                )
+            )
 
+    options = entry.options
+    sorted_planes = tuple(sorted(planes, key=lambda p: p.name))
     return Site(
         inverters=tuple(sorted(inverters, key=lambda d: d.device_id)),
         batteries=tuple(sorted(batteries, key=lambda d: d.device_id)),
@@ -381,7 +506,8 @@ def build_site(entry: ConfigEntry) -> Site:
         wallboxes=tuple(sorted(wallboxes, key=lambda d: d.device_id)),
         import_limit_w=_float(options.get(CONF_IMPORT_LIMIT_W)),
         export_limit_w=_float(options.get(CONF_EXPORT_LIMIT_W)),
-        meters=meters,
-        settings=eos_settings(options),
+        meters=site_meters(options, inverters),
+        planes=sorted_planes,
+        settings=eos_settings(options, sorted_planes, tuple(inverters)),
         use_ha_location=bool(options.get(CONF_USE_HA_LOCATION, True)),
     )

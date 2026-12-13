@@ -40,30 +40,52 @@
       },
       "eos": {
         "title": "EOS settings",
-        "description": "Empty fields leave the setting in EOS unchanged. Provider parameters such as PV planes or API tokens are set in EOS.",
+        "description": "Empty fields leave the setting in EOS unchanged.",
         "data": {
           "horizon_hours": "Planning horizon",
           "interval_sec": "Time step",
           "use_ha_location": "Use the Home Assistant location",
           "pvforecast_provider": "PV forecast provider",
-          "elecprice_provider": "Electricity price provider",
-          "feedintariff_provider": "Feed-in tariff provider",
-          "load_provider": "Load forecast provider",
           "weather_provider": "Weather provider"
         },
         "data_description": {
           "horizon_hours": "How far ahead EOS plans. Forecasts and prices must reach that far.",
           "interval_sec": "Length of one planning step. 15 minutes suits tariffs with quarter-hour prices.",
           "use_ha_location": "Writes the latitude and longitude of Home Assistant to EOS. They are needed for PV and weather forecasts.",
-          "pvforecast_provider": "Source of the PV forecast. Its parameters, e.g. the PV planes with peak power in kWp, tilt and azimuth, are set in EOS.",
-          "elecprice_provider": "Source of the electricity prices.",
-          "feedintariff_provider": "Source of the feed-in tariff.",
-          "load_provider": "Source of the household load forecast.",
+          "pvforecast_provider": "Source of the PV forecast. Empty: Forecast.Solar (free, no account) as soon as a PV plane is added. The PV planes are added as devices of this integration.",
           "weather_provider": "Source of the weather forecast."
+        }
+      },
+      "tariff": {
+        "title": "Tariff and consumption",
+        "description": "Prices in cents per kWh of your currency. Empty fields leave the setting in EOS unchanged.",
+        "data": {
+          "tariff": "Electricity tariff",
+          "price_ct_kwh": "Electricity price",
+          "fees_ct_kwh": "Fees and surcharges",
+          "vat_percent": "VAT",
+          "bidding_zone": "Market area",
+          "tibber_token": "Tibber access token",
+          "feed_in_ct_kwh": "Feed-in tariff",
+          "year_energy_kwh": "Yearly household consumption"
+        },
+        "data_description": {
+          "tariff": "Fixed: one price all day. Dynamic: exchange price plus fees and VAT. Configured in EOS: keeps what is set in EOS.",
+          "price_ct_kwh": "Fixed tariff only: the price per kWh you pay, all included.",
+          "fees_ct_kwh": "Dynamic tariff only: everything per kWh on top of the exchange price, before VAT, e.g. grid fees, levies, electricity tax and the supplier's markup.",
+          "vat_percent": "Dynamic tariff only: VAT on price and fees, e.g. 19.",
+          "bidding_zone": "Dynamic tariff only: the exchange market area, DE-LU for Germany.",
+          "tibber_token": "Tibber only: personal access token from developer.tibber.com. Tibber prices include fees and VAT.",
+          "feed_in_ct_kwh": "What you are paid per kWh fed into the grid. 0 if you get nothing.",
+          "year_energy_kwh": "Household consumption per year without battery and vehicle charging, e.g. from your electricity bill. EOS builds its load forecast from it and adapts it with the household consumption meter."
         }
       }
     },
-    "abort": { "cannot_connect": "Failed to connect to EOS." }
+    "abort": { "cannot_connect": "Failed to connect to EOS." },
+    "error": {
+      "price_required": "Enter the electricity price of the fixed tariff.",
+      "token_required": "Enter the Tibber access token."
+    }
   },
   "config_subentries": {
     "inverter": {
@@ -81,7 +103,7 @@
           },
           "data_description": {
             "name": "Becomes the device ID in EOS and cannot be changed later.",
-            "nominal_power_w": "Maximum AC output of the inverter from its type plate or data sheet, e.g. 10000 W for a 10 kW inverter. Not the peak power of the PV modules in kWp: that belongs to the PV forecast in EOS.",
+            "nominal_power_w": "Maximum AC output of the inverter from its type plate or data sheet, e.g. 10000 W for a 10 kW inverter. Not the peak power of the PV modules in kWp: that belongs to the PV planes.",
             "max_ac_charge_power_w": "Only for an inverter with a battery: the power at which it can charge the battery from the grid, if lower than the nominal power. Leave empty otherwise. Grid charging also needs a grid charging setpoint on the battery.",
             "pv_energy_entity": "Optional. Cumulative energy meter of the PV energy of this inverter, e.g. Total yield in kWh. Not a power sensor in W, and it must not count battery discharge. EOS uses it to calibrate its PV forecast. Leave empty for an inverter without PV."
           }
@@ -94,7 +116,7 @@
             "pv_energy_entity": "PV production meter"
           },
           "data_description": {
-            "nominal_power_w": "Maximum AC output of the inverter from its type plate or data sheet, e.g. 10000 W for a 10 kW inverter. Not the peak power of the PV modules in kWp: that belongs to the PV forecast in EOS.",
+            "nominal_power_w": "Maximum AC output of the inverter from its type plate or data sheet, e.g. 10000 W for a 10 kW inverter. Not the peak power of the PV modules in kWp: that belongs to the PV planes.",
             "max_ac_charge_power_w": "Only for an inverter with a battery: the power at which it can charge the battery from the grid, if lower than the nominal power. Leave empty otherwise. Grid charging also needs a grid charging setpoint on the battery.",
             "pv_energy_entity": "Optional. Cumulative energy meter of the PV energy of this inverter, e.g. Total yield in kWh. Not a power sensor in W, and it must not count battery discharge. EOS uses it to calibrate its PV forecast. Leave empty for an inverter without PV."
           }
@@ -304,6 +326,53 @@
         "no_free_vehicle": "Add an electric vehicle without a wallbox first.",
         "reconfigure_successful": "The wallbox was updated."
       }
+    },
+    "pv_plane": {
+      "entry_type": "PV plane",
+      "initiate_flow": { "user": "Add PV plane" },
+      "step": {
+        "user": {
+          "title": "Add PV plane",
+          "description": "One PV plane per roof area with its own orientation. EOS forecasts PV production from them.",
+          "data": {
+            "name": "Name",
+            "inverter": "Inverter",
+            "peak_power_kwp": "Peak power",
+            "tilt": "Tilt",
+            "azimuth": "Orientation"
+          },
+          "data_description": {
+            "name": "For example South roof. Becomes the device ID and cannot be changed later.",
+            "inverter": "The inverter these modules feed into. Its nominal power caps the forecast.",
+            "peak_power_kwp": "Peak power of the modules on this area in kWp, e.g. 7.9. With several orientations, add one PV plane per orientation and split the power.",
+            "tilt": "Angle from horizontal: 0° flat, 90° vertical. Typical roofs 30–45°.",
+            "azimuth": "Direction the modules face, clockwise from north: east 90°, south 180°, west 270°."
+          }
+        },
+        "reconfigure": {
+          "title": "PV plane {device_id}",
+          "data": {
+            "inverter": "Inverter",
+            "peak_power_kwp": "Peak power",
+            "tilt": "Tilt",
+            "azimuth": "Orientation"
+          },
+          "data_description": {
+            "inverter": "The inverter these modules feed into. Its nominal power caps the forecast.",
+            "peak_power_kwp": "Peak power of the modules on this area in kWp, e.g. 7.9. With several orientations, add one PV plane per orientation and split the power.",
+            "tilt": "Angle from horizontal: 0° flat, 90° vertical. Typical roofs 30–45°.",
+            "azimuth": "Direction the modules face, clockwise from north: east 90°, south 180°, west 270°."
+          }
+        }
+      },
+      "error": {
+        "invalid_name": "Enter a name with letters or digits.",
+        "name_in_use": "A device with this name already exists."
+      },
+      "abort": {
+        "no_inverter": "Add an inverter first.",
+        "reconfigure_successful": "The PV plane was updated."
+      }
     }
   },
   "selector": {
@@ -319,6 +388,12 @@
         "1": "1 phase",
         "3": "3 phases",
         "auto": "Automatic"
+      } },
+    "tariff": { "options": {
+        "eos": "Configured in EOS",
+        "fixed": "Fixed price",
+        "dynamic": "Dynamic (exchange price)",
+        "tibber": "Tibber"
       } }
   },
   "entity": {
