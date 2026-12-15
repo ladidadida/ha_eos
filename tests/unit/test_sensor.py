@@ -30,9 +30,9 @@ async def setup_entry(
     return config_entry
 
 
-def entity_id(hass: HomeAssistant, entry: MockConfigEntry, key: str) -> str:
+def entity_id(hass: HomeAssistant, entry: MockConfigEntry, key: str, domain: str = "sensor") -> str:
     registry = er.async_get(hass)
-    found = registry.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_{key}")
+    found = registry.async_get_entity_id(domain, DOMAIN, f"{entry.entry_id}_{key}")
     assert found is not None, key
     return found
 
@@ -141,7 +141,11 @@ async def test_no_plan_yet(
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
     assert state(hass, config_entry, "last_optimization") == STATE_UNKNOWN
-    assert state(hass, config_entry, "warnings") == "0"
+    assert state(hass, config_entry, "warnings") == STATE_UNKNOWN
+    fallback = hass.states.get(entity_id(hass, config_entry, "fallback_active", "binary_sensor"))
+    assert fallback is not None
+    assert fallback.state == "on"
+    assert fallback.attributes["controlled"] == []
     assert state(hass, config_entry, "ev1_operation_mode") == STATE_UNKNOWN
     mock_eos.get_solution.assert_not_called()
 

@@ -219,10 +219,12 @@ async def test_options_flow(
     )
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "eos"
+    eos_step = {"interval_sec": "3600", "use_ha_location": True, "weather_provider": "OpenMeteo"}
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"],
-        {"interval_sec": "3600", "use_ha_location": True, "weather_provider": "OpenMeteo"},
+        result["flow_id"], {**eos_step, "pv_api_key": "key"}
     )
+    assert result["errors"] == {"pv_api_key": "key_not_supported"}
+    result = await hass.config_entries.options.async_configure(result["flow_id"], eos_step)
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "tariff"
     tariff = {"tariff": "tibber", "bidding_zone": "DE-LU", "feed_in_ct_kwh": 8.1}
@@ -303,8 +305,10 @@ async def test_add_pv_plane(
             "name": "South",
             "peakpower": 7.9,
             "surface_tilt": 35,
-            "surface_azimuth": 179.99,
+            "surface_azimuth": 180,
             "inverter_paco": 6000,
         }
     ]
-    assert written["pvforecast/provider"] == "PVForecastForecastSolar"
+    assert written["pvforecast/akkudoktor/backend"] == "local"
+    assert written["pvforecast/akkudoktor/calibration_enabled"] is False
+    assert written["pvforecast/provider"] == "PVForecastAkkudoktor"

@@ -18,7 +18,7 @@ from eos_client import EosClient, EosError, EosUnsupportedVersionError
 from .const import CONF_RUN_INTERVAL_MIN, DEFAULT_RUN_INTERVAL_MIN, DOMAIN
 from .coordinator import EosCoordinator
 from .executor import ISSUE_FALLBACK, EosExecutor
-from .runner import EosRunner
+from .runner import ISSUE_RUNS_FAILING, EosRunner
 from .site import Site, build_site
 
 PLATFORMS: list[Platform] = [
@@ -89,4 +89,5 @@ async def _async_update_listener(hass: HomeAssistant, entry: EosConfigEntry) -> 
 
 async def async_unload_entry(hass: HomeAssistant, entry: EosConfigEntry) -> bool:
     ir.async_delete_issue(hass, DOMAIN, ISSUE_FALLBACK)
+    ir.async_delete_issue(hass, DOMAIN, ISSUE_RUNS_FAILING)
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

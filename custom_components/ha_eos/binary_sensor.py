@@ -93,7 +93,7 @@ class EosCommandBinarySensor(EosDeviceEntity, BinarySensorEntity):
 
 
 class EosFallbackSensor(EosEntity, BinarySensorEntity):
-    """On while a controlled device runs its fallback because no valid command exists."""
+    """On while a device has no valid command and runs, or would run, its fallback."""
 
     _attr_translation_key = "fallback_active"
     _attr_device_class = BinarySensorDeviceClass.PROBLEM
@@ -112,8 +112,11 @@ class EosFallbackSensor(EosEntity, BinarySensorEntity):
 
     @property
     def is_on(self) -> bool:
-        return bool(self._executor.fallback)
+        return bool(self._executor.without_plan)
 
     @property
     def extra_state_attributes(self) -> Mapping[str, Any]:
-        return {"devices": sorted(self._executor.fallback)}
+        return {
+            "devices": sorted(self._executor.without_plan),
+            "controlled": sorted(self._executor.fallback_names),
+        }

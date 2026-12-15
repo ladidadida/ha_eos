@@ -191,9 +191,14 @@ assume a fixed resolution.
 - Fallback while a controlled device has no valid command (no plan, plan expired, unsupported
   instruction): batteries self-consume (no grid charging, full discharge, PV charging, no export);
   each wallbox stops or charges at maximum current, as chosen in its configuration. While any
-  device falls back, the hub's `Fallback active` problem sensor is on and a repair issue names
-  the devices; both clear with the next valid plan. An unreachable EOS alone does not cause a
-  fallback: the last plan stays valid until `valid_until`.
+  controlled device falls back, a repair issue names the devices. The hub's `Fallback active`
+  problem sensor is on while any device, controlled or not, has no valid command, so shadow mode
+  shows a missing plan too; its attributes list all and the controlled devices. Both clear with
+  the next valid plan. An unreachable EOS alone does not cause a fallback: the last plan stays
+  valid until `valid_until`.
+- `Warnings` is unknown without a plan. After three failed optimization runs in a row a repair
+  issue shows the error and points to the EOS log, which alone has the cause (EOS answers a
+  failed run with a generic 500); the next successful run clears it.
 - Hardware protection remains authoritative; the integration does not replace it.
 
 ## Polling
@@ -223,8 +228,12 @@ plan; batteries and vehicles get a planned state of charge.
   - Prices are entered in cents and written in currency units per kWh.
 - PV planes are subentries (inverter, kWp, tilt, azimuth clockwise from north). They replace
   `pvforecast/planes`, with `inverter_paco` from the inverter's nominal power; without a chosen
-  PV provider `PVForecastForecastSolar` is set (no account, cached for an hour, so within the
-  free rate limit). Due south is written as 179.99°: api.akkudoktor.net rejects the azimuth 0
-  EOS sends for 180° (EOS #1571). No planes: `pvforecast` stays as configured in EOS.
+  PV provider `PVForecastAkkudoktor` is set. With that provider the integration writes
+  `akkudoktor/backend: local`: EOS computes the forecast with pvlib from Open-Meteo weather, needs
+  neither api.akkudoktor.net nor an account and keeps the last forecast when an update fails
+  (remote services failed in practice: api.akkudoktor.net outages, Forecast.Solar 429 that EOS
+  retries on every run). `calibration_enabled` follows whether an inverter has a PV production
+  meter. An optional API key (and site ID) is written to the chosen Forecast.Solar, Solcast or
+  pvnode provider. No planes: `pvforecast` stays as configured in EOS.
 - Status, current setpoints, plan, forecasts and user targets (charge target, departure time) as
   native HA entities with `unique_id`.

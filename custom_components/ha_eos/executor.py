@@ -87,6 +87,8 @@ class EosExecutor:
         self.site = site
         self.controlled: set[str] = set()
         self.fallback: set[str] = set()
+        self.fallback_names: set[str] = set()
+        self.without_plan: set[str] = set()
         self._lock = asyncio.Lock()
         self._listeners: list[CALLBACK_TYPE] = []
 
@@ -128,19 +130,30 @@ class EosExecutor:
     async def async_execute(self) -> None:
         async with self._lock:
             fallback: dict[str, str] = {}
+            without_plan: set[str] = set()
             for device_id, name, targets, falls_back in self.commands(dt_util.now()):
+                if falls_back:
+                    without_plan.add(name)
                 if device_id not in self.controlled:
                     continue
                 if falls_back:
                     fallback[device_id] = name
                 for target in targets:
                     await self._async_apply(target)
-            self._update_fallback(fallback)
+            changed = without_plan != self.without_plan
+            self.without_plan = without_plan
+            if not self._update_fallback(fallback) and changed:
+                self._notify()
 
-    def _update_fallback(self, fallback: dict[str, str]) -> None:
+    def _notify(self) -> None:
+        for listener in list(self._listeners):
+            listener()
+
+    def _update_fallback(self, fallback: dict[str, str]) -> bool:
         if set(fallback) == self.fallback:
-            return
+            return False
         self.fallback = set(fallback)
+        self.fallback_names = set(fallback.values())
         if fallback:
             LOGGER.warning("No valid EOS plan, fallback for %s", ", ".join(fallback.values()))
             ir.async_create_issue(
@@ -154,8 +167,8 @@ class EosExecutor:
             )
         else:
             ir.async_delete_issue(self.hass, DOMAIN, ISSUE_FALLBACK)
-        for listener in list(self._listeners):
-            listener()
+        self._notify()
+        return True
 
     async def _async_apply(self, target: Target) -> None:
         state = self.hass.states.get(target.entity_id)

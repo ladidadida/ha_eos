@@ -14,15 +14,19 @@ from homeassistant.const import (
     UnitOfEnergy,
 )
 from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import EnergyConverter
 
 from eos_client import EosClient, EosError
 
-from .const import LOGGER
+from .const import DOMAIN, LOGGER
 from .coordinator import EosCoordinator
 from .site import Site, Vehicle
+
+ISSUE_RUNS_FAILING = "runs_failing"
+FAILED_RUNS_ISSUE_AFTER = 3
 
 ENERGY_UNITS = {
     UnitOfEnergy.WATT_HOUR,
@@ -150,6 +154,7 @@ class EosRunner:
         self.site = site
         self.interval = interval
         self.last_result: RunResult | None = None
+        self._failures = 0
         self.targets: dict[str, VehicleTargets] = {
             v.device_id: VehicleTargets() for v in site.vehicles
         }
@@ -258,9 +263,26 @@ class EosRunner:
             except (EosError, KeyError, TypeError, ZeroDivisionError) as err:
                 LOGGER.warning("EOS optimization run (%s) failed: %s", reason, err)
                 self.last_result = RunResult(now, str(err), reason)
+                self._failures += 1
+                if self._failures >= FAILED_RUNS_ISSUE_AFTER:
+                    ir.async_create_issue(
+                        self.hass,
+                        DOMAIN,
+                        ISSUE_RUNS_FAILING,
+                        is_fixable=False,
+                        severity=ir.IssueSeverity.ERROR,
+                        translation_key=ISSUE_RUNS_FAILING,
+                        translation_placeholders={
+                            "count": str(self._failures),
+                            "error": str(err),
+                        },
+                    )
             else:
                 LOGGER.debug("EOS optimization run (%s) finished", reason)
                 self.last_result = RunResult(now, None, reason)
+                if self._failures:
+                    self._failures = 0
+                    ir.async_delete_issue(self.hass, DOMAIN, ISSUE_RUNS_FAILING)
         for listener in list(self._listeners):
             listener()
         await self.coordinator.async_request_refresh()

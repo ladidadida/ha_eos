@@ -45,6 +45,6 @@
   energy charged since plug-in (wallbox energy meter) over the capacity, the target the energy over
   the capacity
 - Phase switching controlled by the integration
-- Parameters of further providers (time-of-use windows, Solcast, VRM, …) from HA
+- Parameters of further providers (time-of-use windows, VRM, …) from HA
 - Apply instructions exactly at slot boundaries
 - Additional operating modes (instant charging, PV surplus only, manual override)

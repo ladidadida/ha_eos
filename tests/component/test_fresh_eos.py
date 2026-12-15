@@ -1,7 +1,7 @@
 """A site configured only from Home Assistant plans on an unconfigured EOS.
 
 Needs an EOS without prior configuration at ``EOS_FRESH_URL`` and internet access for the
-PV forecast (Forecast.Solar) and exchange prices (Energy-Charts). The test overwrites the configuration of that EOS.
+PV forecast weather (Open-Meteo) and exchange prices (Energy-Charts). The test overwrites the configuration of that EOS.
 """
 
 from __future__ import annotations
@@ -156,4 +156,5 @@ async def test_site_from_ha_alone_is_planned(
     async with aiohttp.ClientSession() as session:
         client = EosClient(session, fresh_eos)
         assert await client.get_config_value("elecprice/provider") == price_provider
-        assert await client.get_config_value("pvforecast/provider") == "PVForecastForecastSolar"
+        assert await client.get_config_value("pvforecast/provider") == "PVForecastAkkudoktor"
+        assert await client.get_config_value("pvforecast/akkudoktor/backend") == "local"

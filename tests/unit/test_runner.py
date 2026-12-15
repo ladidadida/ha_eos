@@ -9,11 +9,17 @@ from homeassistant.components.button.const import SERVICE_PRESS
 from homeassistant.const import ATTR_ENTITY_ID, ATTR_UNIT_OF_MEASUREMENT, PERCENTAGE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.ha_eos.const import DOMAIN
-from custom_components.ha_eos.runner import VehicleTargets, target_config
+from custom_components.ha_eos.runner import (
+    FAILED_RUNS_ISSUE_AFTER,
+    ISSUE_RUNS_FAILING,
+    VehicleTargets,
+    target_config,
+)
 from custom_components.ha_eos.site import METER_GRID_IMPORT, pv_meter_key
 from eos_client import EosApiError
 from tests.common import (
@@ -197,6 +203,29 @@ async def test_failed_run_is_reported(
     assert state.attributes["success"] is False
     assert "no PV" in state.attributes["error"]
     assert state.attributes["reason"] == "setup"
+
+
+async def test_repeated_failures_raise_an_issue(
+    hass: HomeAssistant,
+    mock_eos: MockEos,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    mock_eos.run_energy_management.side_effect = EosApiError(500, "Internal Server Error", "boom")
+    await setup(hass, config_entry, freezer)
+    issues = ir.async_get(hass)
+    for _ in range(FAILED_RUNS_ISSUE_AFTER - 1):
+        assert issues.async_get_issue(DOMAIN, ISSUE_RUNS_FAILING) is None
+        await config_entry.runtime_data.runner.async_run("interval")
+    issue = issues.async_get_issue(DOMAIN, ISSUE_RUNS_FAILING)
+    assert issue is not None
+    assert issue.translation_placeholders is not None
+    assert issue.translation_placeholders["count"] == str(FAILED_RUNS_ISSUE_AFTER)
+    assert "boom" in issue.translation_placeholders["error"]
+
+    mock_eos.run_energy_management.side_effect = None
+    await config_entry.runtime_data.runner.async_run("interval")
+    assert issues.async_get_issue(DOMAIN, ISSUE_RUNS_FAILING) is None
 
 
 async def test_button_triggers_run(

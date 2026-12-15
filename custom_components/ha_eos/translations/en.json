@@ -46,14 +46,18 @@
           "interval_sec": "Time step",
           "use_ha_location": "Use the Home Assistant location",
           "pvforecast_provider": "PV forecast provider",
-          "weather_provider": "Weather provider"
+          "weather_provider": "Weather provider",
+          "pv_api_key": "PV forecast API key",
+          "pv_site_id": "PV forecast site ID"
         },
         "data_description": {
           "horizon_hours": "How far ahead EOS plans. Forecasts and prices must reach that far.",
           "interval_sec": "Length of one planning step. 15 minutes suits tariffs with quarter-hour prices.",
           "use_ha_location": "Writes the latitude and longitude of Home Assistant to EOS. They are needed for PV and weather forecasts.",
-          "pvforecast_provider": "Source of the PV forecast. Empty: Forecast.Solar (free, no account) as soon as a PV plane is added. The PV planes are added as devices of this integration.",
-          "weather_provider": "Source of the weather forecast."
+          "pvforecast_provider": "Source of the PV forecast. Empty: PVForecastAkkudoktor as soon as a PV plane is added. EOS then calculates the forecast itself from Open-Meteo weather data (free, no account) and, with a PV production meter on the inverter, calibrates it against your real yield. The PV planes are added as devices of this integration.",
+          "weather_provider": "Source of the weather forecast.",
+          "pv_api_key": "Optional. Only for Forecast.Solar, Solcast or pvnode: your API key from that service, e.g. for a higher request limit.",
+          "pv_site_id": "Only for Solcast or pvnode: the ID of your site at that service."
         }
       },
       "tariff": {
@@ -84,7 +88,9 @@
     "abort": { "cannot_connect": "Failed to connect to EOS." },
     "error": {
       "price_required": "Enter the electricity price of the fixed tariff.",
-      "token_required": "Enter the Tibber access token."
+      "token_required": "Enter the Tibber access token.",
+      "key_not_supported": "An API key only works with the PV forecast providers Forecast.Solar, Solcast or pvnode.",
+      "site_id_required": "Solcast and pvnode also need the site ID."
     }
   },
   "config_subentries": {
@@ -157,7 +163,7 @@
             "max_discharge_power_w": "Highest discharging power of the battery in W.",
             "min_soc": "EOS never plans to discharge below this state of charge.",
             "max_soc": "EOS never plans to charge above this state of charge.",
-            "soc_entity": "Sensor with the current state of charge in %.",
+            "soc_entity": "Sensor or number helper with the current state of charge in %.",
             "grid_charge_power_entity": "Optional. Number entity taking the grid charging power. Without it EOS plans no grid charging.",
             "discharge_limit_entity": "Optional. Number entity taking the maximum discharge power. Without it EOS only allows or forbids discharging.",
             "discharge_enable_entity": "Optional. Switch that is on while discharging is allowed.",
@@ -189,7 +195,7 @@
             "max_discharge_power_w": "Highest discharging power of the battery in W.",
             "min_soc": "EOS never plans to discharge below this state of charge.",
             "max_soc": "EOS never plans to charge above this state of charge.",
-            "soc_entity": "Sensor with the current state of charge in %.",
+            "soc_entity": "Sensor or number helper with the current state of charge in %.",
             "grid_charge_power_entity": "Optional. Number entity taking the grid charging power. Without it EOS plans no grid charging.",
             "discharge_limit_entity": "Optional. Number entity taking the maximum discharge power. Without it EOS only allows or forbids discharging.",
             "discharge_enable_entity": "Optional. Switch that is on while discharging is allowed.",
@@ -226,7 +232,7 @@
             "name": "Becomes the device ID in EOS and cannot be changed later.",
             "capacity_wh": "Usable battery capacity in Wh, e.g. 58000 for 58 kWh.",
             "max_charge_power_w": "Highest AC charging power of the vehicle (onboard charger), e.g. 11000 W. The wallbox limit applies as well.",
-            "soc_entity": "Sensor with the vehicle's state of charge in %. Needed to plan towards a charge target.",
+            "soc_entity": "Sensor or number helper with the vehicle's state of charge in %. Needed to plan towards a charge target.",
             "plugged_entity": "Optional. On while the vehicle is plugged in. Without it the vehicle counts as always plugged in."
           }
         },
@@ -241,7 +247,7 @@
           "data_description": {
             "capacity_wh": "Usable battery capacity in Wh, e.g. 58000 for 58 kWh.",
             "max_charge_power_w": "Highest AC charging power of the vehicle (onboard charger), e.g. 11000 W. The wallbox limit applies as well.",
-            "soc_entity": "Sensor with the vehicle's state of charge in %. Needed to plan towards a charge target.",
+            "soc_entity": "Sensor or number helper with the vehicle's state of charge in %. Needed to plan towards a charge target.",
             "plugged_entity": "Optional. On while the vehicle is plugged in. Without it the vehicle counts as always plugged in."
           }
         }
@@ -262,7 +268,6 @@
             "name": "Name",
             "vehicle": "Vehicle",
             "connected_entity": "Vehicle connected",
-            "charging_power_entity": "Charging power sensor",
             "current_setpoint_entity": "Charging current setpoint",
             "power_setpoint_entity": "Charging power setpoint",
             "enable_entity": "Charging enabled switch",
@@ -275,7 +280,6 @@
             "name": "Becomes the device ID in EOS and cannot be changed later.",
             "vehicle": "The vehicle charged at this wallbox. Each vehicle can have one wallbox.",
             "connected_entity": "Optional. On while a vehicle is connected. Takes precedence over the vehicle's own plug state.",
-            "charging_power_entity": "Optional. Power sensor of the wallbox in W. Not used yet.",
             "current_setpoint_entity": "Number entity taking the charging current in A. A current or a power setpoint is required.",
             "power_setpoint_entity": "Number entity taking the charging power in W. Required for automatic phase switching.",
             "enable_entity": "Optional. Switch that starts and stops charging. Without it charging is stopped by a setpoint of 0.",
@@ -291,7 +295,6 @@
           "data": {
             "vehicle": "Vehicle",
             "connected_entity": "Vehicle connected",
-            "charging_power_entity": "Charging power sensor",
             "current_setpoint_entity": "Charging current setpoint",
             "power_setpoint_entity": "Charging power setpoint",
             "enable_entity": "Charging enabled switch",
@@ -303,7 +306,6 @@
           "data_description": {
             "vehicle": "The vehicle charged at this wallbox. Each vehicle can have one wallbox.",
             "connected_entity": "Optional. On while a vehicle is connected. Takes precedence over the vehicle's own plug state.",
-            "charging_power_entity": "Optional. Power sensor of the wallbox in W. Not used yet.",
             "current_setpoint_entity": "Number entity taking the charging current in A. A current or a power setpoint is required.",
             "power_setpoint_entity": "Number entity taking the charging power in W. Required for automatic phase switching.",
             "enable_entity": "Optional. Switch that starts and stops charging. Without it charging is stopped by a setpoint of 0.",
@@ -440,7 +442,11 @@
   "issues": {
     "fallback_active": {
       "title": "EOS plan missing, devices in fallback",
-      "description": "There is no valid EOS plan for {devices}. They run their fallback until a new plan arrives: batteries self-consume, wallboxes follow their fallback setting. Check that EOS is reachable and optimization runs succeed."
+      "description": "There is no valid EOS plan for {devices}. These controlled devices run their fallback until a new plan arrives: batteries self-consume, wallboxes follow their fallback setting. Check that EOS is reachable and optimization runs succeed."
+    },
+    "runs_failing": {
+      "title": "EOS optimization keeps failing",
+      "description": "The last {count} optimization runs failed: {error}\n\nEOS writes the reason only to its own log. Open the log of the EOS add-on or container and look for lines with ERROR. A common cause is a forecast service that is down or refuses requests (e.g. \"429 Too Many Requests\"); then choose another PV forecast provider in the options of this integration. The existing plan stays in use until it expires."
     }
   }
 }

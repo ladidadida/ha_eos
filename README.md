@@ -24,8 +24,9 @@ Everything EOS needs to plan is set in Home Assistant; nothing has to be configu
 3. Add devices from the integration page:
    - **Inverter** for every PV inverter and every battery inverter. Its nominal power is the AC
      output from the type plate, not the module peak power in kWp.
-   - **PV plane** for every roof area with its own orientation: kWp, tilt and orientation. The PV
-     forecast uses Forecast.Solar (free, no account) unless another provider is chosen.
+   - **PV plane** for every roof area with its own orientation: kWp, tilt and orientation. Unless
+     another provider is chosen, EOS calculates the PV forecast itself from Open-Meteo weather
+     data (free, no account) and calibrates it with the inverter's PV production meter.
    - **Battery**, assigned to its own inverter. An AC coupled battery and a separate PV inverter
      are two inverters.
    - **Electric vehicle** and its **wallbox**.
@@ -62,7 +63,7 @@ numba (about 40 s); the compiled code is cached in `.eos/cache/numba`, later run
 The live integration test overwrites the devices configured in that EOS.
 
 A second test configures an EOS without prior configuration from Home Assistant alone and needs
-internet access (Forecast.Solar, Energy-Charts):
+internet access (Open-Meteo, Energy-Charts):
 
 ```bash
 EOS_PORT=8504 EOS_DIR=$(mktemp -d) scripts/eos-dev.sh

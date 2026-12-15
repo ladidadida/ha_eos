@@ -13,7 +13,6 @@ from .const import (
     CONF_AZIMUTH,
     CONF_BIDDING_ZONE,
     CONF_CAPACITY_WH,
-    CONF_CHARGING_POWER_ENTITY,
     CONF_CONNECTED_ENTITY,
     CONF_CURRENT_SETPOINT_ENTITY,
     CONF_DEVICE_ID,
@@ -46,8 +45,10 @@ from .const import (
     CONF_PLUGGED_ENTITY,
     CONF_POWER_SETPOINT_ENTITY,
     CONF_PRICE_CT_KWH,
+    CONF_PV_API_KEY,
     CONF_PV_CHARGE_ENABLE_ENTITY,
     CONF_PV_ENERGY_ENTITY,
+    CONF_PV_SITE_ID,
     CONF_SOC_ENTITY,
     CONF_TARIFF,
     CONF_TIBBER_TOKEN,
@@ -71,8 +72,12 @@ from .const import (
 
 METER_GRID_IMPORT: Final = f"{DOMAIN}-grid-import-emr"
 METER_GRID_EXPORT: Final = f"{DOMAIN}-grid-export-emr"
-DEFAULT_PV_PROVIDER: Final = "PVForecastForecastSolar"
-SOUTH_AZIMUTH_WORKAROUND: Final = 179.99
+DEFAULT_PV_PROVIDER: Final = "PVForecastAkkudoktor"
+PV_KEY_SETTINGS: Final = {
+    "PVForecastForecastSolar": ("forecastsolar", False),
+    "PVForecastSolcast": ("solcast", True),
+    "PVForecastPVNode": ("pvnode", True),
+}
 METER_LOAD: Final = f"{DOMAIN}-load-emr"
 
 
@@ -160,7 +165,6 @@ class Wallbox:
     max_current_a: int
     fallback: Fallback = Fallback.STOP
     connected_entity: str | None = None
-    charging_power_entity: str | None = None
     current_setpoint_entity: str | None = None
     power_setpoint_entity: str | None = None
     enable_entity: str | None = None
@@ -362,9 +366,42 @@ def tariff_settings(options: Mapping[str, Any]) -> dict[str, Any]:
     return settings
 
 
-def _api_azimuth(azimuth: float) -> float:
-    # api.akkudoktor.net rejects due south, which EOS sends as azimuth 0 (EOS issue #1571).
-    return SOUTH_AZIMUTH_WORKAROUND if azimuth == 180 else azimuth
+def pv_settings(
+    options: Mapping[str, Any],
+    planes: tuple[PvPlane, ...] = (),
+    inverters: tuple[Inverter, ...] = (),
+) -> dict[str, Any]:
+    settings: dict[str, Any] = {}
+    if planes:
+        nominal = {i.device_id: i.nominal_power_w for i in inverters}
+        settings["pvforecast/planes"] = [
+            {
+                "name": plane.name,
+                "peakpower": plane.peak_power_kwp,
+                "surface_tilt": plane.tilt,
+                "surface_azimuth": plane.azimuth,
+                "inverter_paco": int(nominal[plane.inverter_id])
+                if plane.inverter_id in nominal
+                else None,
+            }
+            for plane in planes
+        ]
+    provider = options.get(provider_option("pvforecast")) or (
+        DEFAULT_PV_PROVIDER if planes else None
+    )
+    if provider == "PVForecastAkkudoktor":
+        settings["pvforecast/akkudoktor/backend"] = "local"
+        settings["pvforecast/akkudoktor/calibration_enabled"] = any(
+            i.pv_energy_entity for i in inverters
+        )
+    if (key := options.get(CONF_PV_API_KEY)) and provider in PV_KEY_SETTINGS:
+        section, with_site = PV_KEY_SETTINGS[provider]
+        settings[f"pvforecast/{section}/api_key"] = key
+        if with_site:
+            settings[f"pvforecast/{section}/site_id"] = options.get(CONF_PV_SITE_ID)
+    if provider:
+        settings["pvforecast/provider"] = provider
+    return settings
 
 
 def eos_settings(
@@ -378,24 +415,9 @@ def eos_settings(
         settings["optimization/horizon_hours"] = int(options[CONF_HORIZON_HOURS])
     if options.get(CONF_INTERVAL_SEC):
         settings["optimization/interval_sec"] = int(options[CONF_INTERVAL_SEC])
-    if planes:
-        nominal = {i.device_id: i.nominal_power_w for i in inverters}
-        settings["pvforecast/planes"] = [
-            {
-                "name": plane.name,
-                "peakpower": plane.peak_power_kwp,
-                "surface_tilt": plane.tilt,
-                "surface_azimuth": _api_azimuth(plane.azimuth),
-                "inverter_paco": int(nominal[plane.inverter_id])
-                if plane.inverter_id in nominal
-                else None,
-            }
-            for plane in planes
-        ]
-        if not options.get(provider_option("pvforecast")):
-            settings["pvforecast/provider"] = DEFAULT_PV_PROVIDER
+    settings.update(pv_settings(options, planes, inverters))
     for section in PROVIDER_SECTIONS:
-        if provider := options.get(provider_option(section)):
+        if section != "pvforecast" and (provider := options.get(provider_option(section))):
             settings[f"{section}/provider"] = provider
     settings.update(tariff_settings(options))
     return settings
@@ -479,7 +501,6 @@ def build_site(entry: ConfigEntry) -> Site:
                     max_current_a=int(data[CONF_MAX_CURRENT_A]),
                     fallback=Fallback(data.get(CONF_FALLBACK, Fallback.STOP)),
                     connected_entity=data.get(CONF_CONNECTED_ENTITY),
-                    charging_power_entity=data.get(CONF_CHARGING_POWER_ENTITY),
                     current_setpoint_entity=data.get(CONF_CURRENT_SETPOINT_ENTITY),
                     power_setpoint_entity=data.get(CONF_POWER_SETPOINT_ENTITY),
                     enable_entity=data.get(CONF_ENABLE_ENTITY),

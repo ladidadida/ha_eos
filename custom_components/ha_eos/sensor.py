@@ -101,7 +101,7 @@ HUB_SENSORS: tuple[EosSensorDescription, ...] = (
     EosSensorDescription(
         key="warnings",
         translation_key="warnings",
-        value_fn=lambda data, now: len(data.native.warnings) if data.native else 0,
+        value_fn=lambda data, now: len(data.native.warnings) if data.native else None,
         attrs_fn=_warnings_attrs,
     ),
     EosSensorDescription(

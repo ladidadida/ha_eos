@@ -165,3 +165,41 @@ def test_pv_planes_keep_a_chosen_provider() -> None:
     assert [p["inverter_paco"] for p in settings["pvforecast/planes"]] == [6000, None]
     assert settings["pvforecast/provider"] == "PVForecastPVLib"
     assert "pvforecast/provider" not in eos_settings({}, (), (inverter,))
+
+
+def test_akkudoktor_pv_forecast_is_calculated_locally() -> None:
+    inverter = Inverter(
+        device_id="pv",
+        name="PV",
+        subentry_id="x",
+        nominal_power_w=6000,
+        pv_energy_entity="sensor.yield",
+    )
+    planes = (PvPlane("South", "pv", 7.9, 35, 180),)
+    settings = eos_settings({}, planes, (inverter,))
+    assert settings["pvforecast/planes"][0]["surface_azimuth"] == 180
+    assert settings["pvforecast/akkudoktor/backend"] == "local"
+    assert settings["pvforecast/akkudoktor/calibration_enabled"] is True
+    assert settings["pvforecast/provider"] == "PVForecastAkkudoktor"
+    assert list(settings).index("pvforecast/akkudoktor/backend") < list(settings).index(
+        "pvforecast/provider"
+    )
+    chosen = eos_settings({"pvforecast_provider": "PVForecastPVLib"}, planes, (inverter,))
+    assert "pvforecast/akkudoktor/backend" not in chosen
+
+
+@pytest.mark.parametrize(
+    ("provider", "expected"),
+    [
+        ("PVForecastForecastSolar", {"pvforecast/forecastsolar/api_key": "k"}),
+        (
+            "PVForecastSolcast",
+            {"pvforecast/solcast/api_key": "k", "pvforecast/solcast/site_id": "s"},
+        ),
+        ("PVForecastPVLib", {}),
+    ],
+)
+def test_pv_api_key_goes_to_the_chosen_provider(provider: str, expected: dict[str, str]) -> None:
+    options = {"pvforecast_provider": provider, "pv_api_key": "k", "pv_site_id": "s"}
+    settings = eos_settings(options)
+    assert {k: v for k, v in settings.items() if k.endswith(("api_key", "site_id"))} == expected

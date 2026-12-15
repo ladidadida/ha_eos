@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 from urllib.parse import urlparse
 
@@ -54,7 +55,6 @@ from .const import (
     CONF_AZIMUTH,
     CONF_BIDDING_ZONE,
     CONF_CAPACITY_WH,
-    CONF_CHARGING_POWER_ENTITY,
     CONF_CONNECTED_ENTITY,
     CONF_CURRENT_SETPOINT_ENTITY,
     CONF_DEVICE_ID,
@@ -87,8 +87,10 @@ from .const import (
     CONF_PLUGGED_ENTITY,
     CONF_POWER_SETPOINT_ENTITY,
     CONF_PRICE_CT_KWH,
+    CONF_PV_API_KEY,
     CONF_PV_CHARGE_ENABLE_ENTITY,
     CONF_PV_ENERGY_ENTITY,
+    CONF_PV_SITE_ID,
     CONF_RUN_INTERVAL_MIN,
     CONF_SOC_ENTITY,
     CONF_TARIFF,
@@ -113,7 +115,7 @@ from .const import (
     SUBENTRY_WALLBOX,
     provider_option,
 )
-from .site import Fallback, Phases, Tariff
+from .site import PV_KEY_SETTINGS, Fallback, Phases, Tariff
 
 URL_SCHEMA = probatio.Schema(
     {probatio.Required(CONF_URL): TextSelector(TextSelectorConfig(type=TextSelectorType.URL))}
@@ -157,6 +159,7 @@ def _sensor(device_class: SensorDeviceClass) -> EntitySelector:
 PLUG_SELECTOR = EntitySelector(
     EntitySelectorConfig(domain=["binary_sensor", "input_boolean", "switch"])
 )
+SOC_SELECTOR = EntitySelector(EntitySelectorConfig(domain=["sensor", "input_number"]))
 SETPOINT_SELECTOR = EntitySelector(EntitySelectorConfig(domain=["number", "input_number"]))
 SWITCH_SELECTOR = EntitySelector(EntitySelectorConfig(domain=["switch", "input_boolean"]))
 
@@ -263,9 +266,12 @@ class EosOptionsFlow(OptionsFlow):
         )
 
     async def async_step_eos(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
         if user_input is not None:
-            self._options = {**self._options, **user_input}
-            return await self.async_step_tariff()
+            errors = _validate_pv_key(user_input)
+            if not errors:
+                self._options = {**self._options, **user_input}
+                return await self.async_step_tariff()
         if not self._providers:
             client = EosClient(async_get_clientsession(self.hass), self.config_entry.data[CONF_URL])
             try:
@@ -291,11 +297,16 @@ class EosOptionsFlow(OptionsFlow):
             schema[probatio.Optional(provider_option(section))] = SelectSelector(
                 SelectSelectorConfig(options=providers, mode=SelectSelectorMode.DROPDOWN)
             )
+        schema[probatio.Optional(CONF_PV_API_KEY)] = TextSelector(
+            TextSelectorConfig(type=TextSelectorType.PASSWORD)
+        )
+        schema[probatio.Optional(CONF_PV_SITE_ID)] = TextSelector()
         return self.async_show_form(
             step_id="eos",
             data_schema=self.add_suggested_values_to_schema(
-                probatio.Schema(schema), self.config_entry.options
+                probatio.Schema(schema), user_input or self.config_entry.options
             ),
+            errors=errors,
         )
 
     async def async_step_tariff(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -311,6 +322,17 @@ class EosOptionsFlow(OptionsFlow):
             ),
             errors=errors,
         )
+
+
+def _validate_pv_key(user_input: Mapping[str, Any]) -> dict[str, str]:
+    if not user_input.get(CONF_PV_API_KEY):
+        return {}
+    provider = user_input.get(provider_option("pvforecast"))
+    if provider not in PV_KEY_SETTINGS:
+        return {CONF_PV_API_KEY: "key_not_supported"}
+    if PV_KEY_SETTINGS[provider][1] and not user_input.get(CONF_PV_SITE_ID):
+        return {CONF_PV_SITE_ID: "site_id_required"}
+    return {}
 
 
 def _cents_per_kwh() -> NumberSelector:
@@ -476,7 +498,7 @@ class BatterySubentryFlow(_DeviceSubentryFlow):
             probatio.Required(CONF_MAX_DISCHARGE_POWER_W): _watts(),
             probatio.Required(CONF_MIN_SOC, default=0): _percent(),
             probatio.Required(CONF_MAX_SOC, default=100): _percent(),
-            probatio.Required(CONF_SOC_ENTITY): _sensor(SensorDeviceClass.BATTERY),
+            probatio.Required(CONF_SOC_ENTITY): SOC_SELECTOR,
             probatio.Optional(CONF_GRID_CHARGE_POWER_ENTITY): SETPOINT_SELECTOR,
             probatio.Optional(CONF_DISCHARGE_LIMIT_ENTITY): SETPOINT_SELECTOR,
             probatio.Optional(CONF_DISCHARGE_ENABLE_ENTITY): SWITCH_SELECTOR,
@@ -490,7 +512,7 @@ class VehicleSubentryFlow(_DeviceSubentryFlow):
         return {
             probatio.Required(CONF_CAPACITY_WH): _watt_hours(),
             probatio.Required(CONF_MAX_CHARGE_POWER_W): _watts(),
-            probatio.Optional(CONF_SOC_ENTITY): _sensor(SensorDeviceClass.BATTERY),
+            probatio.Optional(CONF_SOC_ENTITY): SOC_SELECTOR,
             probatio.Optional(CONF_PLUGGED_ENTITY): PLUG_SELECTOR,
         }
 
@@ -574,7 +596,6 @@ class WallboxSubentryFlow(_DeviceSubentryFlow):
                 )
             ),
             probatio.Optional(CONF_CONNECTED_ENTITY): PLUG_SELECTOR,
-            probatio.Optional(CONF_CHARGING_POWER_ENTITY): _sensor(SensorDeviceClass.POWER),
             probatio.Optional(CONF_CURRENT_SETPOINT_ENTITY): SETPOINT_SELECTOR,
             probatio.Optional(CONF_POWER_SETPOINT_ENTITY): SETPOINT_SELECTOR,
             probatio.Optional(CONF_ENABLE_ENTITY): SWITCH_SELECTOR,
