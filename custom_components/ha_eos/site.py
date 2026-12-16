@@ -38,6 +38,7 @@ from .const import (
     CONF_MAX_DISCHARGE_POWER_W,
     CONF_MAX_SOC,
     CONF_MIN_CURRENT_A,
+    CONF_MIN_MODE_MINUTES,
     CONF_MIN_SOC,
     CONF_NOMINAL_POWER_W,
     CONF_PEAK_POWER_KWP,
@@ -50,6 +51,7 @@ from .const import (
     CONF_PV_ENERGY_ENTITY,
     CONF_PV_SITE_ID,
     CONF_SOC_ENTITY,
+    CONF_STORAGE_COST_CT_KWH,
     CONF_TARIFF,
     CONF_TIBBER_TOKEN,
     CONF_TILT,
@@ -112,6 +114,8 @@ class Battery:
     discharge_enable_entity: str | None = None
     pv_charge_enable_entity: str | None = None
     export_power_entity: str | None = None
+    storage_cost_ct_kwh: float = 0.0
+    min_mode_minutes: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -277,6 +281,7 @@ class Site:
                     "adapter_supports_discharge_limit": battery.discharge_limit_entity is not None,
                     "pv_charge_switchable": battery.pv_charge_enable_entity is not None,
                     "grid_export_rates": None if battery.export_power_entity else [],
+                    "levelized_cost_of_storage_amt_kwh": battery.storage_cost_ct_kwh / 100,
                     "profile_adjustment": {
                         "nominal_capacity_wh": battery.capacity_wh,
                         "max_charge_power_w": battery.max_charge_power_w,
@@ -475,6 +480,8 @@ def build_site(entry: ConfigEntry) -> Site:
                     discharge_enable_entity=data.get(CONF_DISCHARGE_ENABLE_ENTITY),
                     pv_charge_enable_entity=data.get(CONF_PV_CHARGE_ENABLE_ENTITY),
                     export_power_entity=data.get(CONF_EXPORT_POWER_ENTITY),
+                    storage_cost_ct_kwh=float(data.get(CONF_STORAGE_COST_CT_KWH) or 0),
+                    min_mode_minutes=float(data.get(CONF_MIN_MODE_MINUTES) or 0),
                 )
             )
         elif subentry.subentry_type == SUBENTRY_VEHICLE:

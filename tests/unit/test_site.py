@@ -44,6 +44,7 @@ def test_eos_devices(config_entry: MockConfigEntry) -> None:
         "adapter_supports_discharge_limit": True,
         "pv_charge_switchable": True,
         "grid_export_rates": None,
+        "levelized_cost_of_storage_amt_kwh": 0.125,
         "profile_adjustment": {
             "nominal_capacity_wh": 10000,
             "max_charge_power_w": 5000,
@@ -63,6 +64,7 @@ def test_battery_without_actuators_plans_self_consumption(config_entry: MockConf
     assert bat2["adapter_supports_discharge_limit"] is False
     assert bat2["pv_charge_switchable"] is False
     assert bat2["grid_export_rates"] == []
+    assert bat2["levelized_cost_of_storage_amt_kwh"] == 0
     assert devices["inverters"]["inv2"]["profile_adjustment"]["max_ac_charge_power_w"] == 0
     assert devices["inverters"]["inv1"]["profile_adjustment"]["max_ac_charge_power_w"] is None
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from eos_client import EnergyManagementPlan
 
@@ -51,6 +51,25 @@ def battery_command(
         pv_charge=controls.pv_charge,
         export_power_w=controls.export * battery.max_discharge_power_w,
     )
+
+
+def planned_run(
+    plan: EnergyManagementPlan, resource_id: str, at: datetime
+) -> tuple[str | None, timedelta | None] | None:
+    """Mode in force at ``at`` and how long the plan keeps it; None length if open-ended."""
+    instructions = [i for i in plan.instructions if i.resource_id == resource_id]
+    active = [n for n, i in enumerate(instructions) if i.execution_time <= at]
+    if not active:
+        return None
+    mode = instructions[active[-1]].operation_mode_id
+    start = end = active[-1]
+    while start > 0 and instructions[start - 1].operation_mode_id == mode:
+        start -= 1
+    while end + 1 < len(instructions) and instructions[end + 1].operation_mode_id == mode:
+        end += 1
+    if end + 1 == len(instructions):
+        return mode, None
+    return mode, instructions[end + 1].execution_time - instructions[start].execution_time
 
 
 def vehicle_command(

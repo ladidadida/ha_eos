@@ -80,6 +80,7 @@ from .const import (
     CONF_MAX_DISCHARGE_POWER_W,
     CONF_MAX_SOC,
     CONF_MIN_CURRENT_A,
+    CONF_MIN_MODE_MINUTES,
     CONF_MIN_SOC,
     CONF_NOMINAL_POWER_W,
     CONF_PEAK_POWER_KWP,
@@ -93,6 +94,7 @@ from .const import (
     CONF_PV_SITE_ID,
     CONF_RUN_INTERVAL_MIN,
     CONF_SOC_ENTITY,
+    CONF_STORAGE_COST_CT_KWH,
     CONF_TARIFF,
     CONF_TIBBER_TOKEN,
     CONF_TILT,
@@ -504,6 +506,18 @@ class BatterySubentryFlow(_DeviceSubentryFlow):
             probatio.Optional(CONF_DISCHARGE_ENABLE_ENTITY): SWITCH_SELECTOR,
             probatio.Optional(CONF_PV_CHARGE_ENABLE_ENTITY): SWITCH_SELECTOR,
             probatio.Optional(CONF_EXPORT_POWER_ENTITY): SETPOINT_SELECTOR,
+            probatio.Required(CONF_STORAGE_COST_CT_KWH, default=0): NumberSelector(
+                NumberSelectorConfig(
+                    min=0,
+                    max=100,
+                    step=0.1,
+                    unit_of_measurement="ct/kWh",
+                    mode=NumberSelectorMode.BOX,
+                )
+            ),
+            probatio.Required(CONF_MIN_MODE_MINUTES, default=0): NumberSelector(
+                NumberSelectorConfig(min=0, max=120, step=5, unit_of_measurement="min")
+            ),
         }
 
 

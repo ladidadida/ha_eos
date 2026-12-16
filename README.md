@@ -29,6 +29,8 @@ Everything EOS needs to plan is set in Home Assistant; nothing has to be configu
      data (free, no account) and calibrates it with the inverter's PV production meter.
    - **Battery**, assigned to its own inverter. An AC coupled battery and a separate PV inverter
      are two inverters.
+     Its wear cost per kWh keeps EOS from cycling it for small price differences, and a minimum
+     mode duration keeps slow batteries from switching for single quarter hours.
    - **Electric vehicle** and its **wallbox**.
 4. Nothing is controlled until a device's Control switch is turned on. Until then the Planned …
    sensors show what the integration would do. A wallbox needs a current or power setpoint; it is

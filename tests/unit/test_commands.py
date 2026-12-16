@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -11,6 +11,7 @@ from custom_components.ha_eos.commands import (
     VehicleCommand,
     WallboxCommand,
     battery_command,
+    planned_run,
     vehicle_command,
     wallbox_command,
 )
@@ -110,3 +111,35 @@ def test_wallbox_command(
 def test_wallbox_without_vehicle_has_no_command(site: Site) -> None:
     wallbox = replace(site.wallboxes[0], vehicle_id="gone")
     assert wallbox_command(plan(("ev1", "IDLE", 1.0)), site, wallbox, AT) is None
+
+
+def timed_plan(*runs: tuple[str, str]) -> EnergyManagementPlan:
+    return EnergyManagementPlan.from_json(
+        {
+            "id": "p",
+            "generated_at": "2026-12-12T20:30:00+01:00",
+            "instructions": [
+                {
+                    "resource_id": "bat1",
+                    "execution_time": f"2026-12-12T{time}:00+01:00",
+                    "operation_mode_id": mode,
+                    "operation_mode_factor": 1.0,
+                }
+                for time, mode in runs
+            ],
+        }
+    )
+
+
+def test_planned_run() -> None:
+    runs = timed_plan(
+        ("20:30", "NON_EXPORT"),
+        ("21:00", "FORCED_CHARGE"),
+        ("21:15", "FORCED_CHARGE"),
+        ("21:30", "NON_EXPORT"),
+    )
+    at = datetime.fromisoformat("2026-12-12T21:20:00+01:00")
+    assert planned_run(runs, "bat1", at) == ("FORCED_CHARGE", timedelta(minutes=30))
+    assert planned_run(runs, "bat1", AT.replace(hour=22)) == ("NON_EXPORT", None)
+    assert planned_run(runs, "bat2", at) is None
+    assert planned_run(runs, "bat1", AT.replace(hour=20, minute=0)) is None

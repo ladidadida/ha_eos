@@ -58,6 +58,7 @@ SUBENTRIES: list[ConfigSubentryData] = [
             "discharge_enable_entity": BAT1_DISCHARGE_ENABLE,
             "pv_charge_enable_entity": BAT1_PV_CHARGE,
             "export_power_entity": BAT1_EXPORT,
+            "storage_cost_ct_kwh": 12.5,
         },
     ),
     ConfigSubentryData(

@@ -52,6 +52,7 @@ SITE: list[ConfigSubentryData] = [
             "min_soc": 0,
             "max_soc": 100,
             "soc_entity": SOC_BATTERY,
+            "storage_cost_ct_kwh": 12,
         },
     ),
     ConfigSubentryData(
@@ -158,3 +159,6 @@ async def test_site_from_ha_alone_is_planned(
         assert await client.get_config_value("elecprice/provider") == price_provider
         assert await client.get_config_value("pvforecast/provider") == "PVForecastAkkudoktor"
         assert await client.get_config_value("pvforecast/akkudoktor/backend") == "local"
+        assert await client.get_config_value(
+            "devices/batteries/battery/levelized_cost_of_storage_amt_kwh"
+        ) == pytest.approx(0.12)
