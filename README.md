@@ -32,6 +32,8 @@ Everything EOS needs to plan is set in Home Assistant; nothing has to be configu
      Its wear cost per kWh keeps EOS from cycling it for small price differences, and a minimum
      mode duration keeps slow batteries from switching for single quarter hours.
    - **Electric vehicle** and its **wallbox**.
+     If the car's state of charge is outdated when you plug in, set the vehicle's Corrected state of
+     charge; it applies until the car reports a new value or is unplugged.
 4. Nothing is controlled until a device's Control switch is turned on. Until then the Planned …
    sensors show what the integration would do. A wallbox needs a current or power setpoint; it is
    only written once Control is on.

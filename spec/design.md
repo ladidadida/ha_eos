@@ -128,6 +128,10 @@ Errors come as RFC 7807 problem details (`title`, `detail`); unknown routes retu
   whole horizon.
 - Plugged in comes from the wallbox's connection entity, else from the vehicle's plug entity. The
   wallbox state is live; vehicle cloud data can lag by half an hour. Both trigger runs.
+- A vehicle's `Corrected state of charge` number overrides its SoC entity when the cloud value is
+  outdated. Setting it triggers a run. It is cleared once the SoC entity reports a value other
+  than the one it showed when the correction was set (kept in the `sensor_value` attribute, so a
+  restart keeps the correction), or when the vehicle is unplugged.
 - Before each run the meter readings (grid import, grid export, household load, PV production per
   inverter) are pushed as `PUT /v1/measurement/value` in kWh to measurement keys owned by the
   integration (`ha_eos-<meter>` ), which are registered in `measurement.*_emr_keys`.
