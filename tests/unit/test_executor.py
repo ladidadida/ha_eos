@@ -17,13 +17,14 @@ from pytest_homeassistant_custom_component.common import (
     async_mock_service,
 )
 
-from custom_components.ha_eos.commands import WallboxCommand
+from custom_components.ha_eos.commands import BatteryCommand, WallboxCommand
 from custom_components.ha_eos.const import DOMAIN
 from custom_components.ha_eos.executor import (
     ISSUE_FALLBACK,
     EosExecutor,
     Target,
     _number_value,
+    battery_targets,
     wallbox_fallback,
     wallbox_targets,
 )
@@ -218,3 +219,13 @@ def test_short_mode_switches_are_skipped(
 
     executor.site = replace(site, batteries=(replace(battery, min_mode_minutes=0),))
     assert grid_charge("21:05") == 0
+
+
+def test_battery_switches_off_first_and_on_last(config_entry: MockConfigEntry) -> None:
+    battery = build_site(config_entry).batteries[0]
+    charge = [t.entity_id for t in battery_targets(battery, BatteryCommand(2000, 0, True, 0))]
+    assert charge[0] == BAT1_DISCHARGE_ENABLE
+    assert charge[-1] == BAT1_PV_CHARGE
+    discharge = [t.entity_id for t in battery_targets(battery, BatteryCommand(0, 5000, False, 0))]
+    assert discharge[0] == BAT1_PV_CHARGE
+    assert discharge[-1] == BAT1_DISCHARGE_ENABLE

@@ -191,6 +191,8 @@ assume a fixed resolution.
   differs (numbers: by more than half a step), converted to the entity's power unit, rounded to its
   step and capped at its maximum. A value below the entity's minimum or an unavailable entity is
   skipped with a warning. Switching control off leaves the last values in place.
+- A battery's switches that turn off are written before its setpoints and those that turn on
+  after them, so a setpoint reaches a device that only accepts it in a mode the switch selects.
 - A wallbox without enable switch is stopped with setpoint 0.
 - Battery wear: each battery's storage cost (ct/kWh, default 0) is written as
   `levelized_cost_of_storage_amt_kwh`, so EOS only cycles the battery when the price spread pays

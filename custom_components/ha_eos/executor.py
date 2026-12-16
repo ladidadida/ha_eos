@@ -62,6 +62,7 @@ def wallbox_fallback(wallbox: Wallbox) -> WallboxCommand:
 
 
 def battery_targets(battery: Battery, command: BatteryCommand) -> list[Target]:
+    """Switches turning off first and on last, so setpoints are written in the controlled mode."""
     targets = [
         (battery.grid_charge_power_entity, command.grid_charge_power_w, UnitOfPower.WATT),
         (battery.discharge_limit_entity, command.discharge_limit_w, UnitOfPower.WATT),
@@ -69,7 +70,8 @@ def battery_targets(battery: Battery, command: BatteryCommand) -> list[Target]:
         (battery.pv_charge_enable_entity, command.pv_charge, None),
         (battery.export_power_entity, command.export_power_w, UnitOfPower.WATT),
     ]
-    return [Target(e, v, u) for e, v, u in targets if e]
+    result = [Target(e, v, u) for e, v, u in targets if e]
+    return sorted(result, key=lambda t: 0 if t.value is False else 2 if t.value is True else 1)
 
 
 def wallbox_targets(wallbox: Wallbox, command: WallboxCommand) -> list[Target]:
