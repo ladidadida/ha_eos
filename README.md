@@ -9,7 +9,8 @@ Unofficial community project, not developed or endorsed by Akkudoktor or the EOS
 
 Status: pre-release, being tested. Design and roadmap are in [`spec/`](spec/).
 
-Requires EOS ≥ v0.4.0 (OHMRAKEL42 optimizer). Development tracks EOS `main`.
+Requires EOS ≥ v0.4.0 (OHMRAKEL42 optimizer); v0.4.1 is recommended, as it keeps planning when a
+forecast provider fails. Development tracks EOS `main`.
 
 ## Setup
 
