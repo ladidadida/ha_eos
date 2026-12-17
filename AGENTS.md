@@ -8,7 +8,8 @@
 - Always support multiple devices per category; no single-device assumptions.
 - The integration implements no device protocols and no transformations of its own; it only works
   with existing HA entities.
-- `eos_client` must not import Home Assistant. Until it is on PyPI, HACS installs cannot import it.
+- `eos_client` and `custom_components/ha_eos/domain/` must not import Home Assistant (layers: see
+  `spec/design.md`). Until it is on PyPI, HACS installs cannot import it.
 - HA APIs change between releases (e.g. `probatio` instead of `voluptuous`, `via_device_id`
   instead of `via_device`). Check against the installed `homeassistant` in `.venv`, not memory.
 - Tests use `pytest-homeassistant-custom-component`; its exact `homeassistant` pin sets the HA

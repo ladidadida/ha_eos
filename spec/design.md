@@ -32,16 +32,19 @@ flowchart LR
     I --> D[Status and plan entities]
 ```
 
-Logically separated building blocks, so that e.g. the configuration UI can be replaced later:
+Layers, each depending only on the ones above it:
 
-| Block | Responsibility |
-|---|---|
-| EOS client | Typed REST client, no HA dependency |
-| Site model | Devices with stable IDs, static parameters, entity mapping |
-| Config sync | Writes the EOS settings managed by the integration |
-| Measurement sync | Reads mapped HA entities and pushes them to EOS |
-| Plan execution | Translates EOS instructions into HA service calls |
-| HA entities | Status, setpoints, forecasts, user targets |
+| Layer | Package | Responsibility |
+|---|---|---|
+| EOS client | `eos_client` | Typed REST client, no HA dependency |
+| Domain | `ha_eos/domain/` | Pure logic without Home Assistant: site model, EOS configuration, charge targets, run schedule, commands from the plan, actuator values, pricing |
+| Bridge | `ha_eos/bridge/` | Runtime in HA: building the site from the config entry, reading states, coordinator, runner, executor, statistics |
+| Entities | `ha_eos/entities/` | Entity classes by topic (hub, plan, control, vehicle, statistics); the platform modules in `ha_eos/` only set them up |
+| Flows | `ha_eos/flows/` | Options and device subentry flows with their fields; `config_flow.py` holds the hub flow |
+| Frontend | `ha_eos/frontend/` | Websocket commands and the cards (`www/`) |
+
+`domain/` and `const.py` import nothing from Home Assistant, the bridge, entities, flows or
+frontend; a test enforces this.
 
 ## EOS API
 
@@ -261,7 +264,7 @@ plan; batteries and vehicles get a planned state of charge.
 - Status, current setpoints, plan, forecasts and user targets (charge limit, one-off target, next target) as
   native HA entities with `unique_id`.
 
-- Statistics (`statistics.py`): meter increments of the grid import meter, the grid export meter
+- Statistics (`bridge/statistics.py`, pricing in `domain/pricing.py`): meter increments of the grid import meter, the grid export meter
   and each wallbox's energy meter are priced with the EOS price of the current slot
   (`elec_price_amt_kwh`, `feed_in_tariff_amt_kwh` of the solution's prediction). A time-weighted
   average of that price over the day (sampled with every coordinator update) is the market price.
@@ -274,7 +277,9 @@ plan; batteries and vehicles get a planned state of charge.
 - Cards: the integration serves `frontend/www/` at `/ha_eos/cards/`
   and registers it as a frontend module (only when `frontend` is loaded; the URL carries the
   version against caching). Plain web components without build step or dependencies:
-  `eos-bridge-plan-card`, `eos-bridge-vehicle-card` and `eos-bridge-statistics-card`, texts in
+  `eos-bridge-plan-card`, `eos-bridge-vehicle-card` and `eos-bridge-statistics-card`, one ES
+  module each plus `shared.js` and `i18n.js`; the entry module imports them with its own version
+  query, so an update is never served from the browser cache. Texts in
   English and German. The statistics card reads `recorder/statistics_during_period` (type
   `change`, period day or month) for the entities named in the overview's `statistics` block. They read
   the websocket command `ha_eos/overview` (plan slots with prices, PV, load, grid and SoC per
