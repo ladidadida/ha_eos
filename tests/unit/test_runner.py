@@ -13,15 +13,15 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.ha_eos.const import DOMAIN
-from custom_components.ha_eos.runner import (
+from custom_components.ha_eos.bridge.runner import (
     FAILED_RUNS_ISSUE_AFTER,
     ISSUE_RUNS_FAILING,
     VehicleTargets,
     next_run_time,
     target_config,
 )
-from custom_components.ha_eos.site import METER_GRID_IMPORT, PlanEntry, Vehicle, pv_meter_key
+from custom_components.ha_eos.const import DOMAIN
+from custom_components.ha_eos.domain.site import METER_GRID_IMPORT, PlanEntry, Vehicle, pv_meter_key
 from eos_client import EosApiError
 from tests.common import (
     CONNECTED_WB1,

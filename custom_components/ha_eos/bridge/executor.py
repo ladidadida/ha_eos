@@ -27,17 +27,17 @@ from homeassistant.util.unit_conversion import PowerConverter
 
 from eos_client import EnergyManagementPlan
 
-from .commands import (
+from ..const import DOMAIN, LOGGER
+from ..domain.commands import (
     BatteryCommand,
     WallboxCommand,
     battery_command,
     planned_run,
     wallbox_command,
 )
-from .const import DOMAIN, LOGGER
+from ..domain.site import Battery, Fallback, Site, Wallbox
 from .coordinator import EosCoordinator
 from .runner import slot_start
-from .site import Battery, Fallback, Site, Wallbox
 
 ISSUE_FALLBACK = "fallback_active"
 FRESH_PLAN_WAIT = timedelta(minutes=2)

@@ -25,9 +25,9 @@ from homeassistant.util.unit_conversion import EnergyConverter
 
 from eos_client import EosClient, EosError
 
-from .const import DOMAIN, LOGGER
+from ..const import DOMAIN, LOGGER
+from ..domain.site import Site, Vehicle
 from .coordinator import EosCoordinator
-from .site import Site, Vehicle
 
 ISSUE_RUNS_FAILING = "runs_failing"
 FAILED_RUNS_ISSUE_AFTER = 3

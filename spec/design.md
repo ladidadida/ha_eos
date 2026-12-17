@@ -271,7 +271,7 @@ plan; batteries and vehicles get a planned state of charge.
   on unload). Sensors exist only for configured meters: hub `Grid energy cost`, `Savings`,
   `Savings today`, `Average price paid today`, `Average market price today`, `Feed-in revenue`;
   per vehicle `Charging cost`, `Charging savings`, `Average charging price`.
-- Cards: the integration serves `frontend/eos-bridge-cards.js` at `/ha_eos/eos-bridge-cards.js`
+- Cards: the integration serves `frontend/www/` at `/ha_eos/cards/`
   and registers it as a frontend module (only when `frontend` is loaded; the URL carries the
   version against caching). Plain web components without build step or dependencies:
   `eos-bridge-plan-card`, `eos-bridge-vehicle-card` and `eos-bridge-statistics-card`, texts in

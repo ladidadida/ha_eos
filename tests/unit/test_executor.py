@@ -17,9 +17,7 @@ from pytest_homeassistant_custom_component.common import (
     async_mock_service,
 )
 
-from custom_components.ha_eos.commands import BatteryCommand, WallboxCommand
-from custom_components.ha_eos.const import DOMAIN
-from custom_components.ha_eos.executor import (
+from custom_components.ha_eos.bridge.executor import (
     ISSUE_FALLBACK,
     EosExecutor,
     Target,
@@ -28,7 +26,9 @@ from custom_components.ha_eos.executor import (
     wallbox_fallback,
     wallbox_targets,
 )
-from custom_components.ha_eos.site import Fallback, build_site
+from custom_components.ha_eos.const import DOMAIN
+from custom_components.ha_eos.domain.commands import BatteryCommand, WallboxCommand
+from custom_components.ha_eos.domain.site import Fallback, build_site
 from tests.common import (
     BAT1_DISCHARGE_ENABLE,
     BAT1_DISCHARGE_LIMIT,

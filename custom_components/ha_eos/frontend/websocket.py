@@ -13,12 +13,12 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_CHEAP_PRICE_CT_KWH, CONF_WEEKLY_PLAN, DOMAIN, WEEKDAYS
-from .runner import next_target
-from .site import METER_GRID_IMPORT, Vehicle
+from ..bridge.runner import next_target
+from ..const import CONF_CHEAP_PRICE_CT_KWH, CONF_WEEKLY_PLAN, DOMAIN, WEEKDAYS
+from ..domain.site import METER_GRID_IMPORT, Vehicle
 
 if TYPE_CHECKING:
-    from . import EosConfigEntry
+    from ..bridge.runtime import EosConfigEntry
 
 VEHICLE_ENTITIES = (
     ("number", "charge_limit"),

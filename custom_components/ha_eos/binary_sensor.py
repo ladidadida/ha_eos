@@ -12,12 +12,12 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from . import EosConfigEntry
-from .commands import battery_command, wallbox_command
-from .coordinator import DeviceKind, EosCoordinator, EosData
-from .entity import EosDeviceEntity, EosEntity
-from .executor import EosExecutor
-from .site import Battery, Wallbox
+from .bridge.coordinator import DeviceKind, EosCoordinator, EosData
+from .bridge.executor import EosExecutor
+from .bridge.runtime import EosConfigEntry
+from .domain.commands import battery_command, wallbox_command
+from .domain.site import Battery, Wallbox
+from .entities.base import EosDeviceEntity, EosEntity
 
 PARALLEL_UPDATES = 0
 

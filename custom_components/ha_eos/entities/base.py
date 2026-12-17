@@ -5,8 +5,8 @@ from __future__ import annotations
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN
-from .coordinator import DeviceKind, EosCoordinator
+from ..bridge.coordinator import DeviceKind, EosCoordinator
+from ..const import DOMAIN
 
 DEVICE_MODELS = {
     DeviceKind.INVERTER: "Inverter",

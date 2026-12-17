@@ -18,10 +18,10 @@ from eos_client import (
     OptimizationSolution,
 )
 
-from .const import DOMAIN, LOGGER, UPDATE_INTERVAL
+from ..const import DOMAIN, LOGGER, UPDATE_INTERVAL
 
 if TYPE_CHECKING:
-    from . import EosConfigEntry
+    from .runtime import EosConfigEntry
 
 
 class DeviceKind(StrEnum):

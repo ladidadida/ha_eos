@@ -20,8 +20,11 @@ from homeassistant.util import dt as dt_util
 
 from eos_client import Instruction
 
-from . import EosConfigEntry
-from .commands import (
+from .bridge.coordinator import DeviceKind, EosCoordinator, EosData
+from .bridge.runner import ChargeTarget, EosRunner, next_target
+from .bridge.runtime import EosConfigEntry
+from .bridge.statistics import GRID, Counter, EosStatistics
+from .domain.commands import (
     BatteryCommand,
     VehicleCommand,
     WallboxCommand,
@@ -29,11 +32,8 @@ from .commands import (
     vehicle_command,
     wallbox_command,
 )
-from .coordinator import DeviceKind, EosCoordinator, EosData
-from .entity import EosDeviceEntity, EosEntity
-from .runner import ChargeTarget, EosRunner, next_target
-from .site import Vehicle
-from .statistics import GRID, Counter, EosStatistics
+from .domain.site import Vehicle
+from .entities.base import EosDeviceEntity, EosEntity
 
 PARALLEL_UPDATES = 0
 

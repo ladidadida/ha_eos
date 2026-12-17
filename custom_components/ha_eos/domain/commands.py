@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 
 from eos_client import EnergyManagementPlan
 
-from .const import PHASE_VOLTAGE_V
+from ..const import PHASE_VOLTAGE_V
 from .site import Battery, Site, Vehicle, Wallbox
 
 

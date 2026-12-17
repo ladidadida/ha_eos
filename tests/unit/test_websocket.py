@@ -6,7 +6,7 @@ from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
-from custom_components.ha_eos.site import PlanEntry, build_site
+from custom_components.ha_eos.domain.site import PlanEntry, build_site
 from tests.common import GRID_IMPORT, MockEos
 
 

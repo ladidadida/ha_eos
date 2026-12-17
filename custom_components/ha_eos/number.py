@@ -14,10 +14,10 @@ from homeassistant.const import PERCENTAGE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import EosConfigEntry
-from .coordinator import DeviceKind, EosCoordinator
-from .entity import EosDeviceEntity
-from .runner import EosRunner, VehicleTargets
+from .bridge.coordinator import DeviceKind, EosCoordinator
+from .bridge.runner import EosRunner, VehicleTargets
+from .bridge.runtime import EosConfigEntry
+from .entities.base import EosDeviceEntity
 
 PARALLEL_UPDATES = 0
 

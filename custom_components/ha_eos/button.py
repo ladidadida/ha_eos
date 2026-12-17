@@ -6,8 +6,8 @@ from homeassistant.components.button import ButtonEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import EosConfigEntry
-from .entity import EosEntity
+from .bridge.runtime import EosConfigEntry
+from .entities.base import EosEntity
 
 PARALLEL_UPDATES = 1
 

@@ -6,7 +6,7 @@ from dataclasses import replace
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.ha_eos.site import (
+from custom_components.ha_eos.domain.site import (
     METER_GRID_IMPORT,
     Inverter,
     Phases,

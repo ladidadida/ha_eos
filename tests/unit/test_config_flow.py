@@ -11,7 +11,7 @@ from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.ha_eos.const import DOMAIN
-from custom_components.ha_eos.site import PlanEntry, build_site
+from custom_components.ha_eos.domain.site import PlanEntry, build_site
 from eos_client import EosConnectionError, EosResponseError, EosUnsupportedVersionError
 from tests.common import URL, MockEos
 

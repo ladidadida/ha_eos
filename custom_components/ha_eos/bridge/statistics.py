@@ -21,10 +21,10 @@ from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from ..const import DOMAIN
+from ..domain.site import METER_GRID_EXPORT, METER_GRID_IMPORT, Site
 from .coordinator import EosCoordinator
 from .runner import read_energy_kwh
-from .site import METER_GRID_EXPORT, METER_GRID_IMPORT, Site
 
 STORAGE_VERSION = 1
 PRICE_KEY = "elec_price_amt_kwh"

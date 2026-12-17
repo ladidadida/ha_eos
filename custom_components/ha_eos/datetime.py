@@ -10,10 +10,10 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
-from . import EosConfigEntry
-from .coordinator import DeviceKind, EosCoordinator
-from .entity import EosDeviceEntity
-from .runner import EosRunner
+from .bridge.coordinator import DeviceKind, EosCoordinator
+from .bridge.runner import EosRunner
+from .bridge.runtime import EosConfigEntry
+from .entities.base import EosDeviceEntity
 
 PARALLEL_UPDATES = 0
 

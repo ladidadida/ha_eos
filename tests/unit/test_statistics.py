@@ -9,8 +9,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.ha_eos.bridge.statistics import Counter
 from custom_components.ha_eos.const import DOMAIN
-from custom_components.ha_eos.statistics import Counter
 from tests.common import GRID_IMPORT, NOW, MockEos
 
 PRICE_2245 = 0.13636838446058736

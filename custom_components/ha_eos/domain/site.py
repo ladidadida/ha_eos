@@ -10,7 +10,7 @@ from typing import Any, Final
 
 from homeassistant.config_entries import ConfigEntry
 
-from .const import (
+from ..const import (
     CONF_AZIMUTH,
     CONF_BIDDING_ZONE,
     CONF_CAPACITY_WH,
