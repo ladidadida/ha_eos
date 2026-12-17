@@ -50,10 +50,25 @@ energy above it; all plans below reduce to these two.
 - [ ] Sensor showing the target currently passed to EOS (e.g. "Wed 07:30 → 100 %")
 - [ ] Replace the current charge target number and daily departure time
 
+## Phase 6 – User interface
+
+Settings stay in the configuration forms; everyday control and insight move into the HA frontend.
+Everything adjustable stays an entity, so standard cards and automations keep working.
+
+- [ ] EOS PV forecast in the HA Energy dashboard (energy platform `async_get_solar_forecast`)
+- [ ] Statistics sensors: planned and actual costs, charged energy, savings (long-term statistics)
+- [ ] Lovelace cards shipped with the integration (served and registered by it, no separate
+  install): charge plan (weekly plan, one-off target, price limit, timeline; optional extra
+  entities such as the user's own SoC helpers), plan (prices, PV, SoC and modes for the horizon),
+  statistics (costs and savings per day and month)
+- [ ] Dashboard template in the README
+- [ ] Sidebar panel as a native web component (`panel_custom`, no iframe) built from these cards;
+  can be turned off in the options
+
 ## Later
 
 - Home appliances, heat pumps
-- Graphical site editor, custom visualization
+- Graphical site editor
 - Historical import from the HA recorder
 - Dynamic vehicle ↔ wallbox assignment (e.g. RFID tag)
 - Charge target as energy (kWh) for vehicles without a reliable SoC: the SoC passed to EOS is the
