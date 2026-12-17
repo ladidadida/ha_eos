@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from eos_client import EnergyManagementPlan
 
 from ..const import PHASE_VOLTAGE_V
-from .site import Battery, Site, Vehicle, Wallbox
+from .site import Battery, Fallback, Site, Vehicle, Wallbox
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,3 +103,15 @@ def wallbox_command(
     current = math.floor(power_w / (phases * PHASE_VOLTAGE_V) + 1e-6)
     current = min(max(current, wallbox.min_current_a), wallbox.max_current_a)
     return WallboxCommand(enabled=True, power_w=power_w, phases=phases, current_a=current)
+
+
+def battery_fallback(battery: Battery) -> BatteryCommand:
+    """Self-consumption: the usual behavior of a hybrid inverter on its own."""
+    return BatteryCommand(0.0, battery.max_discharge_power_w, True, 0.0)
+
+
+def wallbox_fallback(wallbox: Wallbox) -> WallboxCommand:
+    if wallbox.fallback is Fallback.MAX:
+        phases = max(wallbox.phase_counts)
+        return WallboxCommand(True, wallbox.max_power_w, phases, wallbox.max_current_a)
+    return WallboxCommand(False, 0.0)

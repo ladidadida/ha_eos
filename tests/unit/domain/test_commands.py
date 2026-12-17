@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.ha_eos.bridge.config import build_site
 from custom_components.ha_eos.domain.commands import (
     BatteryCommand,
     VehicleCommand,
@@ -15,7 +16,7 @@ from custom_components.ha_eos.domain.commands import (
     vehicle_command,
     wallbox_command,
 )
-from custom_components.ha_eos.domain.site import Phases, Site, build_site
+from custom_components.ha_eos.domain.site import Phases, Site
 from eos_client import EnergyManagementPlan
 
 AT = datetime.fromisoformat("2026-12-12T21:00:00+01:00")

@@ -8,11 +8,8 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.const import (
-    ATTR_UNIT_OF_MEASUREMENT,
-    PERCENTAGE,
     STATE_OFF,
     STATE_ON,
-    UnitOfEnergy,
 )
 from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
@@ -21,78 +18,19 @@ from homeassistant.helpers.event import (
     async_track_state_change_event,
 )
 from homeassistant.util import dt as dt_util
-from homeassistant.util.unit_conversion import EnergyConverter
 
 from eos_client import EosClient, EosError
 
 from ..const import DOMAIN, LOGGER
-from ..domain.site import Site, Vehicle
+from ..domain.eos_config import eos_devices, eos_meter_keys
+from ..domain.schedule import next_run_time
+from ..domain.site import Site
+from ..domain.targets import VehicleTargets, target_config
 from .coordinator import EosCoordinator
+from .states import build_run_request, plug_entities, read_energy_kwh
 
 ISSUE_RUNS_FAILING = "runs_failing"
 FAILED_RUNS_ISSUE_AFTER = 3
-RUN_DELAY = timedelta(seconds=5)
-
-ENERGY_UNITS = {
-    UnitOfEnergy.WATT_HOUR,
-    UnitOfEnergy.KILO_WATT_HOUR,
-    UnitOfEnergy.MEGA_WATT_HOUR,
-}
-
-
-@dataclass(slots=True)
-class VehicleTargets:
-    """Charge limit and one-off target of a vehicle, set through its entities."""
-
-    charge_limit: float = 100.0
-    one_off_soc: float = 100.0
-    one_off_at: datetime | None = None
-    one_off_active: bool = False
-
-
-@dataclass(frozen=True, slots=True)
-class ChargeTarget:
-    at: datetime
-    soc: float
-    one_off: bool
-
-
-def slot_start(at: datetime, interval: timedelta) -> datetime:
-    """Start of the interval containing ``at``, counted from the Unix epoch."""
-    seconds = interval.total_seconds()
-    return dt_util.utc_from_timestamp(at.timestamp() // seconds * seconds)
-
-
-def next_run_time(now: datetime, interval: timedelta) -> datetime:
-    """Shortly after the next interval start, so each run plans a fresh slot."""
-    return slot_start(now - RUN_DELAY, interval) + interval + RUN_DELAY
-
-
-def next_target(vehicle: Vehicle, targets: VehicleTargets, now: datetime) -> ChargeTarget | None:
-    """The earliest upcoming target of the weekly plan and the one-off target."""
-    candidates: list[ChargeTarget] = []
-    if targets.one_off_active and targets.one_off_at is not None and targets.one_off_at > now:
-        candidates.append(ChargeTarget(targets.one_off_at, targets.one_off_soc, True))
-    for entry in vehicle.weekly_plan:
-        day = now.date() + timedelta(days=(entry.weekday - now.weekday()) % 7)
-        at = datetime.combine(day, entry.departure, tzinfo=now.tzinfo)
-        if at <= now:
-            at = datetime.combine(day + timedelta(days=7), entry.departure, tzinfo=now.tzinfo)
-        candidates.append(ChargeTarget(at, entry.soc, False))
-    return min(candidates, key=lambda t: (t.at, not t.one_off), default=None)
-
-
-def target_config(vehicle: Vehicle, targets: VehicleTargets, now: datetime) -> dict[str, Any]:
-    """EOS settings of a vehicle's targets; the target never exceeds the limit."""
-    limit = round(targets.charge_limit)
-    target = next_target(vehicle, targets, now)
-    price = vehicle.cheap_price_ct_kwh
-    return {
-        "max_soc_percentage": limit,
-        "min_soc_percentage": min(round(target.soc), limit) if target else 0,
-        "min_soc_deadline_datetime": target.at.isoformat() if target else None,
-        "soc_value_steps": [[limit, price / 100]] if price and limit > 0 else None,
-    }
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,80 +38,6 @@ class RunResult:
     at: datetime
     error: str | None = None
     reason: str | None = None
-
-
-def _number(hass: HomeAssistant, entity_id: str | None) -> tuple[float, str | None] | None:
-    if entity_id is None or (state := hass.states.get(entity_id)) is None:
-        return None
-    try:
-        value = float(state.state)
-    except ValueError:
-        return None
-    return value, state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
-
-
-def read_soc(hass: HomeAssistant, entity_id: str | None) -> float | None:
-    reading = _number(hass, entity_id)
-    if reading is None:
-        return None
-    value, unit = reading
-    if unit not in (PERCENTAGE, None) or not 0 <= value <= 100:
-        LOGGER.warning("Ignoring SoC of %s: %s %s", entity_id, value, unit or "")
-        return None
-    return value
-
-
-def read_energy_kwh(hass: HomeAssistant, entity_id: str) -> float | None:
-    reading = _number(hass, entity_id)
-    if reading is None:
-        return None
-    value, unit = reading
-    if unit not in ENERGY_UNITS:
-        LOGGER.warning("Ignoring meter %s: unit %s is not an energy unit", entity_id, unit)
-        return None
-    return EnergyConverter.convert(value, unit, UnitOfEnergy.KILO_WATT_HOUR)
-
-
-def is_plugged_in(hass: HomeAssistant, entity_id: str | None) -> bool | None:
-    if entity_id is None or (state := hass.states.get(entity_id)) is None:
-        return None
-    if state.state in ("unavailable", "unknown"):
-        return None
-    return state.state == STATE_ON
-
-
-def plug_entities(site: Site, vehicle: Vehicle) -> list[str]:
-    """Entities telling whether a vehicle is plugged in, the live wallbox state first."""
-    wallbox = site.wallbox_of(vehicle.device_id)
-    candidates = (wallbox.connected_entity if wallbox else None, vehicle.plugged_entity)
-    return [entity_id for entity_id in candidates if entity_id]
-
-
-def vehicle_plugged_in(hass: HomeAssistant, site: Site, vehicle: Vehicle) -> bool | None:
-    for entity_id in plug_entities(site, vehicle):
-        if (plugged := is_plugged_in(hass, entity_id)) is not None:
-            return plugged
-    return None
-
-
-def build_run_request(
-    hass: HomeAssistant,
-    site: Site,
-    control_slots: int,
-) -> dict[str, Any]:
-    soc: dict[str, float] = {}
-    for device in site.storages:
-        if (value := read_soc(hass, device.soc_entity)) is not None:
-            soc[device.device_id] = value
-    unplugged = {
-        vehicle.device_id: [False] * control_slots
-        for vehicle in site.vehicles
-        if vehicle_plugged_in(hass, site, vehicle) is False
-    }
-    request: dict[str, Any] = {"soc": soc}
-    if unplugged:
-        request["vehicle_available"] = unplugged
-    return request
 
 
 class EosRunner:
@@ -204,7 +68,7 @@ class EosRunner:
     async def async_sync_config(self) -> None:
         """Write the devices and meters owned by the integration to EOS."""
         self._written_targets.clear()
-        for kind, devices in self.site.eos_devices().items():
+        for kind, devices in eos_devices(self.site).items():
             await self.client.set_config_value(["devices", kind], devices)
         await self.client.set_config_value(
             "devices/grid_connection/import_limit_w", self.site.import_limit_w
@@ -212,7 +76,7 @@ class EosRunner:
         await self.client.set_config_value(
             "devices/grid_connection/export_limit_w", self.site.export_limit_w
         )
-        for name, keys in self.site.eos_meter_keys().items():
+        for name, keys in eos_meter_keys(self.site).items():
             await self.client.set_config_value(["measurement", name], keys)
         for path, value in self.site.settings.items():
             await self.client.set_config_value(path, value)

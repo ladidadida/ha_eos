@@ -24,7 +24,7 @@ from homeassistant.util import dt as dt_util
 from ..const import DOMAIN
 from ..domain.site import METER_GRID_EXPORT, METER_GRID_IMPORT, Site
 from .coordinator import EosCoordinator
-from .runner import read_energy_kwh
+from .states import read_energy_kwh
 
 STORAGE_VERSION = 1
 PRICE_KEY = "elec_price_amt_kwh"

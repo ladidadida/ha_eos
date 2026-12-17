@@ -16,13 +16,14 @@ from homeassistant.helpers.typing import ConfigType
 
 from eos_client import EosClient, EosError, EosUnsupportedVersionError
 
+from .bridge.config import build_site
 from .bridge.coordinator import EosCoordinator
 from .bridge.executor import ISSUE_FALLBACK, EosExecutor
 from .bridge.runner import ISSUE_RUNS_FAILING, EosRunner
 from .bridge.runtime import EosConfigEntry, EosRuntimeData
 from .bridge.statistics import EosStatistics
 from .const import CONF_RUN_INTERVAL_MIN, DEFAULT_RUN_INTERVAL_MIN, DOMAIN
-from .domain.site import Site, build_site
+from .domain.site import Site
 from .frontend import async_setup_frontend
 
 PLATFORMS: list[Platform] = [

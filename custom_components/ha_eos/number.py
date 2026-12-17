@@ -15,8 +15,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .bridge.coordinator import DeviceKind, EosCoordinator
-from .bridge.runner import EosRunner, VehicleTargets
+from .bridge.runner import EosRunner
 from .bridge.runtime import EosConfigEntry
+from .domain.targets import VehicleTargets
 from .entities.base import EosDeviceEntity
 
 PARALLEL_UPDATES = 0

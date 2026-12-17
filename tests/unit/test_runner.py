@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, time, timedelta
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -13,15 +13,9 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.ha_eos.bridge.runner import (
-    FAILED_RUNS_ISSUE_AFTER,
-    ISSUE_RUNS_FAILING,
-    VehicleTargets,
-    next_run_time,
-    target_config,
-)
+from custom_components.ha_eos.bridge.runner import FAILED_RUNS_ISSUE_AFTER, ISSUE_RUNS_FAILING
 from custom_components.ha_eos.const import DOMAIN
-from custom_components.ha_eos.domain.site import METER_GRID_IMPORT, PlanEntry, Vehicle, pv_meter_key
+from custom_components.ha_eos.domain.site import METER_GRID_IMPORT, pv_meter_key
 from eos_client import EosApiError
 from tests.common import (
     CONNECTED_WB1,
@@ -272,45 +266,6 @@ async def test_sync_failure_retries_setup(
     assert config_entry.state is ConfigEntryState.SETUP_RETRY
 
 
-def test_target_config() -> None:
-    saturday = datetime.fromisoformat("2026-12-12T22:40:00+01:00")
-    car = Vehicle("ev1", "ev1", "s", 58000, 11000)
-    assert target_config(car, VehicleTargets(), saturday) == {
-        "max_soc_percentage": 100,
-        "min_soc_percentage": 0,
-        "min_soc_deadline_datetime": None,
-        "soc_value_steps": None,
-    }
-
-    car = Vehicle(
-        "ev1",
-        "ev1",
-        "s",
-        58000,
-        11000,
-        weekly_plan=(PlanEntry(2, time(7, 30), 100), PlanEntry(5, time(23, 0), 60)),
-        cheap_price_ct_kwh=25,
-    )
-    config = target_config(car, VehicleTargets(), saturday)
-    assert config["min_soc_percentage"] == 60
-    assert config["min_soc_deadline_datetime"] == "2026-12-12T23:00:00+01:00"
-    assert config["soc_value_steps"] == [[100, 0.25]]
-
-    sunday = saturday + timedelta(hours=2)
-    config = target_config(car, VehicleTargets(charge_limit=90), sunday)
-    assert config["min_soc_percentage"] == 90
-    assert config["min_soc_deadline_datetime"] == "2026-12-16T07:30:00+01:00"
-    assert config["soc_value_steps"] == [[90, 0.25]]
-
-    monday = datetime.fromisoformat("2026-12-14T18:00:00+01:00")
-    one_off = VehicleTargets(one_off_soc=80, one_off_at=monday, one_off_active=True)
-    config = target_config(car, one_off, sunday)
-    assert config["min_soc_percentage"] == 80
-    assert config["min_soc_deadline_datetime"] == monday.isoformat()
-    one_off.one_off_active = False
-    assert target_config(car, one_off, sunday)["min_soc_percentage"] == 100
-
-
 async def test_one_off_target_is_written_and_expires(
     hass: HomeAssistant,
     mock_eos: MockEos,
@@ -363,19 +318,3 @@ async def test_one_off_target_is_written_and_expires(
     assert hass.states.get(entity("switch", "one_off")).state == "off"  # type: ignore[union-attr]
     written = {"/".join(c.args[0]): c.args[1] for c in mock_eos.set_config_value.call_args_list}
     assert written["devices/electric_vehicles/ev1/min_soc_percentage"] == 0
-
-
-@pytest.mark.parametrize(
-    ("now", "expected"),
-    [
-        ("07:03:00", "07:15:05"),
-        ("07:00:02", "07:00:05"),
-        ("07:00:05", "07:15:05"),
-        ("07:59:59", "08:00:05"),
-    ],
-)
-def test_runs_start_shortly_after_each_interval(now: str, expected: str) -> None:
-    def at(clock: str) -> datetime:
-        return datetime.fromisoformat(f"2026-12-17T{clock}+01:00")
-
-    assert next_run_time(at(now), timedelta(minutes=15)) == at(expected)

@@ -17,18 +17,16 @@ from pytest_homeassistant_custom_component.common import (
     async_mock_service,
 )
 
-from custom_components.ha_eos.bridge.executor import (
-    ISSUE_FALLBACK,
-    EosExecutor,
-    Target,
-    _number_value,
-    battery_targets,
-    wallbox_fallback,
-    wallbox_targets,
-)
+from custom_components.ha_eos.bridge.config import build_site
+from custom_components.ha_eos.bridge.executor import ISSUE_FALLBACK, EosExecutor, _number_value
 from custom_components.ha_eos.const import DOMAIN
-from custom_components.ha_eos.domain.commands import BatteryCommand, WallboxCommand
-from custom_components.ha_eos.domain.site import Fallback, build_site
+from custom_components.ha_eos.domain.actuation import Target, battery_targets, wallbox_targets
+from custom_components.ha_eos.domain.commands import (
+    BatteryCommand,
+    WallboxCommand,
+    wallbox_fallback,
+)
+from custom_components.ha_eos.domain.site import Fallback
 from tests.common import (
     BAT1_DISCHARGE_ENABLE,
     BAT1_DISCHARGE_LIMIT,
@@ -41,7 +39,7 @@ from tests.common import (
     MockEos,
     load_fixture,
 )
-from tests.unit.test_commands import timed_plan
+from tests.unit.domain.test_commands import timed_plan
 
 
 def number(unit: str, high: float, step: float = 1, low: float = 0) -> dict[str, object]:

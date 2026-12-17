@@ -123,7 +123,8 @@ from .const import (
     WEEKDAYS,
     provider_option,
 )
-from .domain.site import PV_KEY_SETTINGS, Fallback, Phases, Tariff
+from .domain.eos_config import PV_KEY_SETTINGS
+from .domain.site import Fallback, Phases, Tariff
 
 URL_SCHEMA = probatio.Schema(
     {probatio.Required(CONF_URL): TextSelector(TextSelectorConfig(type=TextSelectorType.URL))}
