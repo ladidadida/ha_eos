@@ -67,11 +67,11 @@ Everything adjustable stays an entity, so standard cards and automations keep wo
 
 - [ ] EOS PV forecast in the HA Energy dashboard (energy platform `async_get_solar_forecast`)
 - [ ] Statistics sensors: planned and actual costs, charged energy, savings (long-term statistics)
-- [ ] Lovelace cards shipped with the integration (served and registered by it, no separate
-  install): charge plan (weekly plan, one-off target, price limit, timeline; optional extra
-  entities such as the user's own SoC helpers), plan (prices, PV, SoC and modes for the horizon),
-  statistics (costs and savings per day and month)
-- [ ] Dashboard template in the README
+- [x] Lovelace cards shipped with the integration (served and registered by it, no separate
+  install): vehicle (weekly plan, one-off target, price limit, planned charging; optional extra
+  entities such as the user's own SoC helpers), plan (prices, PV, SoC and modes for the horizon)
+- [ ] Statistics card (costs and savings per day and month)
+- [x] Dashboard template in the README
 - [ ] Sidebar panel as a native web component (`panel_custom`, no iframe) built from these cards;
   can be turned off in the options
 

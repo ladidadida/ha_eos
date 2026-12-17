@@ -1,12 +1,23 @@
 {
   "domain": "ha_eos",
   "name": "EOS Bridge",
-  "codeowners": ["@ladidadida"],
+  "after_dependencies": [
+    "frontend"
+  ],
+  "codeowners": [
+    "@ladidadida"
+  ],
   "config_flow": true,
+  "dependencies": [
+    "http",
+    "websocket_api"
+  ],
   "documentation": "https://github.com/ladidadida/ha_eos",
   "integration_type": "hub",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/ladidadida/ha_eos/issues",
-  "requirements": ["eos-client==0.1.7"],
+  "requirements": [
+    "eos-client==0.1.7"
+  ],
   "version": "0.1.7"
 }

@@ -4,15 +4,21 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import timedelta
+from pathlib import Path
 
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http.server import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_URL, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.typing import ConfigType
+from homeassistant.loader import async_get_integration
 
 from eos_client import EosClient, EosError, EosUnsupportedVersionError
 
@@ -21,6 +27,7 @@ from .coordinator import EosCoordinator
 from .executor import ISSUE_FALLBACK, EosExecutor
 from .runner import ISSUE_RUNS_FAILING, EosRunner
 from .site import Site, build_site
+from .websocket import async_register
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
@@ -41,6 +48,24 @@ class EosRuntimeData:
 
 
 type EosConfigEntry = ConfigEntry[EosRuntimeData]
+
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+FRONTEND_URL = f"/{DOMAIN}/eos-bridge-cards.js"
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Serve the cards and register their websocket commands."""
+    cards = Path(__file__).parent / "frontend" / "eos-bridge-cards.js"
+    if hass.http is not None:
+        await hass.http.async_register_static_paths(
+            [StaticPathConfig(FRONTEND_URL, str(cards), cache_headers=False)]
+        )
+    if "frontend" in hass.config.components:
+        integration = await async_get_integration(hass, DOMAIN)
+        add_extra_js_url(hass, f"{FRONTEND_URL}?v={integration.version}")
+    async_register(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: EosConfigEntry) -> bool:

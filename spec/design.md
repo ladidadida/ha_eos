@@ -260,3 +260,13 @@ plan; batteries and vehicles get a planned state of charge.
   pvnode provider. No planes: `pvforecast` stays as configured in EOS.
 - Status, current setpoints, plan, forecasts and user targets (charge limit, one-off target, next target) as
   native HA entities with `unique_id`.
+
+- Cards: the integration serves `frontend/eos-bridge-cards.js` at `/ha_eos/eos-bridge-cards.js`
+  and registers it as a frontend module (only when `frontend` is loaded; the URL carries the
+  version against caching). Plain web components without build step or dependencies:
+  `eos-bridge-plan-card` and `eos-bridge-vehicle-card`, texts in English and German. They read
+  the websocket command `ha_eos/overview` (plan slots with prices, PV, load, grid and SoC per
+  storage; modes per device; vehicles with their entities, weekly plan and next target) every
+  minute and change settings through the entities' services; `ha_eos/vehicle/update`
+  (administrators only) writes the weekly plan and cheap charging price into the vehicle
+  subentry, which reloads the entry.

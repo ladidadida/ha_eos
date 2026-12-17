@@ -44,6 +44,26 @@ Everything EOS needs to plan is set in Home Assistant; nothing has to be configu
 The integration takes over the device configuration in EOS. Keep the EOS Home Assistant adapter
 switched off.
 
+## Dashboard cards
+
+The integration ships its own cards; no separate install is needed. Add them to any dashboard
+(Edit dashboard → Add card → search for "EOS Bridge") or in YAML:
+
+```yaml
+- type: custom:eos-bridge-plan-card
+  hours: 24                      # optional, time span shown
+- type: custom:eos-bridge-vehicle-card
+  vehicle: keks                  # optional, the vehicle's device ID; default: the first vehicle
+  extra_entities:                # optional, e.g. your own SoC helpers
+    - input_number.car_soc_manual
+    - input_boolean.car_soc_correction
+```
+
+- **Plan**: prices, PV forecast, consumption and planned states of charge for the coming hours,
+  with a bar per device showing its planned modes. Hover or tap for the values of a quarter hour.
+- **Vehicle**: state of charge, next target and planned charging with its price; charge limit,
+  one-off target and weekly plan (administrators only) can be changed directly on the card.
+
 ## Vehicle state of charge
 
 Many cars report their state of charge through a cloud service, often only every 30 minutes and
