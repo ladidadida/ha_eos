@@ -21,6 +21,7 @@ from .const import (
     CONF_DISCHARGE_ENABLE_ENTITY,
     CONF_DISCHARGE_LIMIT_ENTITY,
     CONF_ENABLE_ENTITY,
+    CONF_ENERGY_ENTITY,
     CONF_EXPORT_LIMIT_W,
     CONF_EXPORT_POWER_ENTITY,
     CONF_FALLBACK,
@@ -197,6 +198,7 @@ class Wallbox:
     current_setpoint_entity: str | None = None
     power_setpoint_entity: str | None = None
     enable_entity: str | None = None
+    energy_entity: str | None = None
 
     @property
     def phase_counts(self) -> tuple[int, ...]:
@@ -538,6 +540,7 @@ def build_site(entry: ConfigEntry) -> Site:
                     current_setpoint_entity=data.get(CONF_CURRENT_SETPOINT_ENTITY),
                     power_setpoint_entity=data.get(CONF_POWER_SETPOINT_ENTITY),
                     enable_entity=data.get(CONF_ENABLE_ENTITY),
+                    energy_entity=data.get(CONF_ENERGY_ENTITY),
                 )
             )
 

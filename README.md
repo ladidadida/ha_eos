@@ -64,6 +64,23 @@ The integration ships its own cards; no separate install is needed. Add them to 
 - **Vehicle**: state of charge, next target and planned charging with its price; charge limit,
   one-off target and weekly plan (administrators only) can be changed directly on the card.
 
+## Statistics
+
+With a grid import meter (options) the integration counts what grid energy cost at the price EOS
+planned with, and what the timing saved:
+
+- **Grid energy cost**: every kWh bought times the price of that quarter hour.
+- **Savings**: per finished day, the energy bought times the day's average market price minus
+  what it cost. Positive means you bought cheaper than an evenly spread consumption would have.
+  **Savings today** is the running value of the current day; **Average price paid today** and
+  **Average market price today** show both sides.
+- **Feed-in revenue** with a grid export meter.
+- Per vehicle, with the wallbox's charged energy meter: **Charging cost**, **Charging savings**
+  and **Average charging price**. PV surplus counts at the grid price as well.
+
+The counters are kept across restarts and recorded as long-term statistics, so they fit the
+statistics graph and statistic cards.
+
 ## Vehicle state of charge
 
 Many cars report their state of charge through a cloud service, often only every 30 minutes and

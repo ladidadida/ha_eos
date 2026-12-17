@@ -66,7 +66,8 @@ Settings stay in the configuration forms; everyday control and insight move into
 Everything adjustable stays an entity, so standard cards and automations keep working.
 
 - [ ] EOS PV forecast in the HA Energy dashboard (energy platform `async_get_solar_forecast`)
-- [ ] Statistics sensors: planned and actual costs, charged energy, savings (long-term statistics)
+- [x] Statistics sensors: grid energy cost, feed-in revenue, savings by timing, vehicle charging
+  cost and price (long-term statistics)
 - [x] Lovelace cards shipped with the integration (served and registered by it, no separate
   install): vehicle (weekly plan, one-off target, price limit, planned charging; optional extra
   entities such as the user's own SoC helpers), plan (prices, PV, SoC and modes for the horizon)

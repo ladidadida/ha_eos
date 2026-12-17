@@ -261,6 +261,16 @@ plan; batteries and vehicles get a planned state of charge.
 - Status, current setpoints, plan, forecasts and user targets (charge limit, one-off target, next target) as
   native HA entities with `unique_id`.
 
+- Statistics (`statistics.py`): meter increments of the grid import meter, the grid export meter
+  and each wallbox's energy meter are priced with the EOS price of the current slot
+  (`elec_price_amt_kwh`, `feed_in_tariff_amt_kwh` of the solution's prediction). A time-weighted
+  average of that price over the day (sampled with every coordinator update) is the market price.
+  At the first update of a new day each counter adds energy × market price − cost to its savings
+  and moves today's energy and cost to its totals. A decreasing meter only resets the baseline;
+  energy without a known price is not counted. State is stored with `Store` (saved delayed and
+  on unload). Sensors exist only for configured meters: hub `Grid energy cost`, `Savings`,
+  `Savings today`, `Average price paid today`, `Average market price today`, `Feed-in revenue`;
+  per vehicle `Charging cost`, `Charging savings`, `Average charging price`.
 - Cards: the integration serves `frontend/eos-bridge-cards.js` at `/ha_eos/eos-bridge-cards.js`
   and registers it as a frontend module (only when `frontend` is loaded; the URL carries the
   version against caching). Plain web components without build step or dependencies:

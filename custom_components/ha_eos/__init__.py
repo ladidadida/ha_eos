@@ -27,6 +27,7 @@ from .coordinator import EosCoordinator
 from .executor import ISSUE_FALLBACK, EosExecutor
 from .runner import ISSUE_RUNS_FAILING, EosRunner
 from .site import Site, build_site
+from .statistics import EosStatistics
 from .websocket import async_register
 
 PLATFORMS: list[Platform] = [
@@ -45,6 +46,7 @@ class EosRuntimeData:
     runner: EosRunner
     executor: EosExecutor
     site: Site
+    statistics: EosStatistics
 
 
 type EosConfigEntry = ConfigEntry[EosRuntimeData]
@@ -99,7 +101,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: EosConfigEntry) -> bool:
     coordinator.hub_device_id = hub.id
     _remove_retired_entities(hass, entry, site)
     executor = EosExecutor(hass, coordinator, site, interval)
-    entry.runtime_data = EosRuntimeData(coordinator, runner, executor, site)
+    statistics = EosStatistics(hass, coordinator, site, entry.entry_id)
+    await statistics.async_start()
+    entry.async_on_unload(statistics.async_stop)
+    entry.runtime_data = EosRuntimeData(coordinator, runner, executor, site, statistics)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))

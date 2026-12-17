@@ -64,6 +64,7 @@ from .const import (
     CONF_DISCHARGE_ENABLE_ENTITY,
     CONF_DISCHARGE_LIMIT_ENTITY,
     CONF_ENABLE_ENTITY,
+    CONF_ENERGY_ENTITY,
     CONF_EXPORT_LIMIT_W,
     CONF_EXPORT_POWER_ENTITY,
     CONF_FALLBACK,
@@ -640,6 +641,7 @@ class WallboxSubentryFlow(_DeviceSubentryFlow):
             probatio.Optional(CONF_CONNECTED_ENTITY): PLUG_SELECTOR,
             probatio.Optional(CONF_CURRENT_SETPOINT_ENTITY): SETPOINT_SELECTOR,
             probatio.Optional(CONF_POWER_SETPOINT_ENTITY): SETPOINT_SELECTOR,
+            probatio.Optional(CONF_ENERGY_ENTITY): _sensor(SensorDeviceClass.ENERGY),
             probatio.Optional(CONF_ENABLE_ENTITY): SWITCH_SELECTOR,
             probatio.Required(CONF_PHASES, default=Phases.THREE.value): SelectSelector(
                 SelectSelectorConfig(
