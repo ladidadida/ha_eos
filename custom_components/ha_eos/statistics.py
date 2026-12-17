@@ -56,6 +56,10 @@ class Counter:
     def savings_today(self, market_price: float | None) -> float | None:
         return None if market_price is None else self.energy_kwh * market_price - self.cost
 
+    def savings(self, market_price: float | None) -> float:
+        """Savings of finished days plus the running value of today."""
+        return self.total_savings + (self.savings_today(market_price) or 0.0)
+
     @property
     def average_price_today(self) -> float | None:
         return self.cost / self.energy_kwh if self.energy_kwh > 0 else None

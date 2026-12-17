@@ -7,7 +7,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
 from custom_components.ha_eos.site import PlanEntry, build_site
-from tests.common import MockEos
+from tests.common import GRID_IMPORT, MockEos
 
 
 async def setup(hass: HomeAssistant, config_entry: MockConfigEntry) -> None:
@@ -39,6 +39,8 @@ async def test_overview(
     assert ev1["entities"]["one_off"] == "switch.ev1_one_off_target"
     assert ev1["entities"]["next_target"] == "sensor.ev1_next_charge_target"
     assert result["wallboxes"][0]["vehicle"] == "ev1"
+    assert result["statistics"]["grid_meter"] == GRID_IMPORT
+    assert result["statistics"]["grid_cost"] == "sensor.eos_grid_energy_cost"
 
 
 async def test_update_vehicle(

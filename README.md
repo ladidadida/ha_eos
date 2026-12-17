@@ -57,12 +57,18 @@ The integration ships its own cards; no separate install is needed. Add them to 
   extra_entities:                # optional, e.g. your own SoC helpers
     - input_number.car_soc_manual
     - input_boolean.car_soc_correction
+- type: custom:eos-bridge-statistics-card
+  period: day                    # optional, day or month
+  days: 14                       # optional
+  months: 12                     # optional
 ```
 
 - **Plan**: prices, PV forecast, consumption and planned states of charge for the coming hours,
   with a bar per device showing its planned modes. Hover or tap for the values of a quarter hour.
 - **Vehicle**: state of charge, next target and planned charging with its price; charge limit,
   one-off target and weekly plan (administrators only) can be changed directly on the card.
+- **Statistics**: grid energy cost and savings per day or month, with totals for the period and
+  per vehicle (see [Statistics](#statistics); needs the meters described there).
 
 ## Statistics
 
@@ -78,7 +84,8 @@ planned with, and what the timing saved:
 - Per vehicle, with the wallbox's charged energy meter: **Charging cost**, **Charging savings**
   and **Average charging price**. PV surplus counts at the grid price as well.
 
-The counters are kept across restarts and recorded as long-term statistics, so they fit the
+Savings of the current day are included as they accrue, so daily statistics show each day's
+savings on that day. The counters are kept across restarts and recorded as long-term statistics, so they fit the
 statistics graph and statistic cards.
 
 ## Vehicle state of charge

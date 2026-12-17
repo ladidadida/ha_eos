@@ -265,8 +265,8 @@ plan; batteries and vehicles get a planned state of charge.
   and each wallbox's energy meter are priced with the EOS price of the current slot
   (`elec_price_amt_kwh`, `feed_in_tariff_amt_kwh` of the solution's prediction). A time-weighted
   average of that price over the day (sampled with every coordinator update) is the market price.
-  At the first update of a new day each counter adds energy × market price − cost to its savings
-  and moves today's energy and cost to its totals. A decreasing meter only resets the baseline;
+  The savings sensors include the running value of the current day. At the first update of a new
+  day each counter adds energy × market price − cost to its savings and moves today's energy and cost to its totals. A decreasing meter only resets the baseline;
   energy without a known price is not counted. State is stored with `Store` (saved delayed and
   on unload). Sensors exist only for configured meters: hub `Grid energy cost`, `Savings`,
   `Savings today`, `Average price paid today`, `Average market price today`, `Feed-in revenue`;
@@ -274,7 +274,9 @@ plan; batteries and vehicles get a planned state of charge.
 - Cards: the integration serves `frontend/eos-bridge-cards.js` at `/ha_eos/eos-bridge-cards.js`
   and registers it as a frontend module (only when `frontend` is loaded; the URL carries the
   version against caching). Plain web components without build step or dependencies:
-  `eos-bridge-plan-card` and `eos-bridge-vehicle-card`, texts in English and German. They read
+  `eos-bridge-plan-card`, `eos-bridge-vehicle-card` and `eos-bridge-statistics-card`, texts in
+  English and German. The statistics card reads `recorder/statistics_during_period` (type
+  `change`, period day or month) for the entities named in the overview's `statistics` block. They read
   the websocket command `ha_eos/overview` (plan slots with prices, PV, load, grid and SoC per
   storage; modes per device; vehicles with their entities, weekly plan and next target) every
   minute and change settings through the entities' services; `ha_eos/vehicle/update`

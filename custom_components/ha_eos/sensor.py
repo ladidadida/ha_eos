@@ -403,7 +403,7 @@ GRID_STATISTICS: tuple[EosStatisticDescription, ...] = (
         translation_key="savings",
         device_class=SensorDeviceClass.MONETARY,
         state_class=SensorStateClass.TOTAL,
-        value_fn=lambda s, c: _rounded(c.total_savings) if c else None,
+        value_fn=lambda s, c: _rounded(c.savings(s.market_price_today)) if c else None,
     ),
     EosStatisticDescription(
         key="savings_today",
@@ -448,7 +448,7 @@ VEHICLE_STATISTICS: tuple[EosStatisticDescription, ...] = (
         translation_key="charging_savings",
         device_class=SensorDeviceClass.MONETARY,
         state_class=SensorStateClass.TOTAL,
-        value_fn=lambda s, c: _rounded(c.total_savings) if c else None,
+        value_fn=lambda s, c: _rounded(c.savings(s.market_price_today)) if c else None,
     ),
     EosStatisticDescription(
         key="average_charging_price",

@@ -15,7 +15,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import CONF_CHEAP_PRICE_CT_KWH, CONF_WEEKLY_PLAN, DOMAIN, WEEKDAYS
 from .runner import next_target
-from .site import Vehicle
+from .site import METER_GRID_IMPORT, Vehicle
 
 if TYPE_CHECKING:
     from . import EosConfigEntry
@@ -158,6 +158,34 @@ def overview(hass: HomeAssistant, entry: EosConfigEntry) -> dict[str, Any]:
             for w in site.wallboxes
         ],
         "vehicles": [_vehicle(hass, entry, v) for v in site.vehicles],
+        "statistics": _statistics(hass, entry),
+    }
+
+
+def _statistics(hass: HomeAssistant, entry: EosConfigEntry) -> dict[str, Any]:
+    """Entities whose long-term statistics the statistics card shows."""
+    registry = er.async_get(hass)
+    site = entry.runtime_data.site
+
+    def sensor(key: str) -> str | None:
+        return registry.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_{key}")
+
+    return {
+        "grid_meter": site.meters.get(METER_GRID_IMPORT),
+        "grid_cost": sensor("grid_cost"),
+        "savings": sensor("savings"),
+        "feed_in_revenue": sensor("feed_in_revenue"),
+        "vehicles": [
+            {
+                "id": w.vehicle_id,
+                "name": vehicle.name,
+                "meter": w.energy_entity,
+                "charging_cost": sensor(f"{w.vehicle_id}_charging_cost"),
+                "charging_savings": sensor(f"{w.vehicle_id}_charging_savings"),
+            }
+            for w in site.wallboxes
+            if w.energy_entity and (vehicle := site.vehicle(w.vehicle_id))
+        ],
     }
 
 
