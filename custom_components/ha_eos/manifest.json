@@ -2,7 +2,8 @@
   "domain": "ha_eos",
   "name": "EOS Bridge",
   "after_dependencies": [
-    "frontend"
+    "frontend",
+    "hassio"
   ],
   "codeowners": [
     "@ladidadida"

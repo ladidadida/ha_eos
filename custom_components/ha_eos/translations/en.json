@@ -5,7 +5,7 @@
         "title": "Connect to EOS",
         "description": "Enter the URL of the EOS REST server. EOS {min_version} or newer is required.\n\nThe integration takes over the device configuration in EOS: devices configured directly in EOS are replaced by the devices you add here.",
         "data": { "url": "URL" },
-        "data_description": { "url": "For example http://localhost:8503 or the address of the EOS add-on." }
+        "data_description": { "url": "For example http://localhost:8503. If the EOS app (add-on) is installed in Home Assistant and running, its address is already filled in." }
       }
     },
     "error": {

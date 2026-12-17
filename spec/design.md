@@ -19,6 +19,9 @@ Multiple devices per category (batteries, vehicles, inverters, …) are a core r
 - EOS changes quickly. API assumptions are verified against a fixed reference
   version and re-checked on upgrades.
 - EOS runs standalone (HA add-on or separate). The EOS-internal HA adapter is not needed.
+- Setup suggests the URL of a started EOS app (add-on slug ending in `eos` or `eos-lb`, port
+  8503, host name from the slug) found through the Supervisor, if it answers like EOS; otherwise
+  `http://localhost:8503`. The app does not announce itself, so there is no discovery flow.
 
 ## Architecture
 

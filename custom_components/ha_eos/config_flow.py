@@ -43,6 +43,7 @@ from .flows.devices import (
     VehicleSubentryFlow,
     WallboxSubentryFlow,
 )
+from .flows.discovery import async_find_eos_app
 from .flows.options import EosOptionsFlow
 
 URL_SCHEMA = probatio.Schema(
@@ -101,11 +102,22 @@ class EosConfigFlow(ConfigFlow, domain=DOMAIN):
                         title=f"EOS ({parsed.hostname})", data={CONF_URL: url}
                     )
 
+        if user_input is None:
+            user_input = {CONF_URL: await self._async_default_url()}
         return self.async_show_form(
             step_id="user",
-            data_schema=self.add_suggested_values_to_schema(
-                URL_SCHEMA, user_input or {CONF_URL: DEFAULT_URL}
-            ),
+            data_schema=self.add_suggested_values_to_schema(URL_SCHEMA, user_input),
             errors=errors,
             description_placeholders={"min_version": str(MIN_EOS_VERSION)},
         )
+
+    async def _async_default_url(self) -> str:
+        """The address of an installed EOS app if it answers like EOS."""
+        if (url := await async_find_eos_app(self.hass)) is None:
+            return DEFAULT_URL
+        try:
+            await EosClient(async_get_clientsession(self.hass), url).check_version()
+        except EosError:
+            LOGGER.debug("EOS app found at %s, but it does not answer", url)
+            return DEFAULT_URL
+        return url

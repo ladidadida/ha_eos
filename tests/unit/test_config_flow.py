@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 from datetime import time
+from typing import Any, cast
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from aiohasupervisor.models import AddonState
 from homeassistant.config_entries import SOURCE_USER, SubentryFlowResult
 from homeassistant.const import CONF_URL
 from homeassistant.core import HomeAssistant
@@ -11,7 +14,7 @@ from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.ha_eos.bridge.config import build_site
-from custom_components.ha_eos.const import DOMAIN
+from custom_components.ha_eos.const import DEFAULT_URL, DOMAIN
 from custom_components.ha_eos.domain.site import PlanEntry
 from eos_client import EosConnectionError, EosResponseError, EosUnsupportedVersionError
 from tests.common import URL, MockEos
@@ -342,3 +345,48 @@ async def test_add_pv_plane(
     assert written["pvforecast/akkudoktor/backend"] == "local"
     assert written["pvforecast/akkudoktor/calibration_enabled"] is False
     assert written["pvforecast/provider"] == "PVForecastAkkudoktor"
+
+
+def _suggested_url(result: Any) -> str:
+    for key in result["data_schema"].schema:
+        if key == CONF_URL:
+            return cast(Any, key).description["suggested_value"]
+    raise AssertionError("no URL field")
+
+
+@pytest.mark.parametrize(
+    ("apps", "answers", "expected"),
+    [
+        ([("a0d7b954_eos", AddonState.STARTED)], True, "http://a0d7b954-eos:8503"),
+        ([("local_eos-lb", AddonState.STARTED)], True, "http://local-eos-lb:8503"),
+        ([("a0d7b954_eos", AddonState.STOPPED)], True, DEFAULT_URL),
+        ([("a0d7b954_eos", AddonState.STARTED)], False, DEFAULT_URL),
+        ([("core_mosquitto", AddonState.STARTED)], True, DEFAULT_URL),
+    ],
+)
+async def test_user_flow_suggests_the_eos_app(
+    hass: HomeAssistant,
+    mock_eos: MockEos,
+    apps: list[tuple[str, AddonState]],
+    answers: bool,
+    expected: str,
+) -> None:
+    supervisor = MagicMock()
+    supervisor.addons.list = AsyncMock(
+        return_value=[MagicMock(slug=slug, state=state) for slug, state in apps]
+    )
+    if not answers:
+        mock_eos.check_version.side_effect = EosConnectionError("refused")
+    with (
+        patch("custom_components.ha_eos.flows.discovery.is_hassio", return_value=True),
+        patch("homeassistant.components.hassio.get_supervisor_client", return_value=supervisor),
+    ):
+        result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    assert _suggested_url(result) == expected
+
+
+async def test_user_flow_without_supervisor_suggests_localhost(
+    hass: HomeAssistant, mock_eos: MockEos
+) -> None:
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    assert _suggested_url(result) == DEFAULT_URL

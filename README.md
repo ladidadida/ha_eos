@@ -16,7 +16,8 @@ forecast provider fails. Development tracks EOS `main`.
 
 Everything EOS needs to plan is set in Home Assistant; nothing has to be configured in EOS itself.
 
-1. Add the integration with the URL of EOS. Every form field has a help text.
+1. Add the integration with the URL of EOS. Every form field has a help text. If the EOS app
+   (add-on, e.g. from `Duetting/ha_eos_addon`) runs in Home Assistant, its address is filled in.
 2. Options of the integration:
    - Grid connection and meters. Meters are cumulative energy sensors (kWh), not power sensors (W).
    - EOS settings: horizon, time step, location, PV forecast and weather provider.
