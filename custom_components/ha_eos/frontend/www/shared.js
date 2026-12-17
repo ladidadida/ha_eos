@@ -1,0 +1,166 @@
+// Formatting helpers, styles and the base element of the cards.
+
+const { TEXT } = await import(`./i18n.js${new URL(import.meta.url).search}`);
+
+export const REFRESH_MS = 60_000;
+export const CHART_LEFT = 64;
+export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+export const MODE_COLORS = {
+  SELF_CONSUMPTION: "#4c8bf5",
+  NON_EXPORT: "#9e9e9e",
+  FORCED_CHARGE: "#2e9d5b",
+  GRID_SUPPORT_EXPORT: "#e07b39",
+  GRID_SUPPORT_IMPORT: "#2e9d5b",
+  IDLE: "transparent",
+};
+export const SERIES_COLORS = ["#8e44ad", "#16a085", "#c0392b", "#2c3e50"];
+
+export const STYLE = `
+  :host { display: block; }
+  ha-card { padding: 16px; }
+  .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .title { font-size: 1.2em; font-weight: 500; }
+  .sub, .help, .legend { color: var(--secondary-text-color); font-size: 0.85em; }
+  .muted { color: var(--secondary-text-color); }
+  svg { width: 100%; height: auto; display: block; margin-top: 8px; touch-action: pan-y; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px;
+    margin-right: 4px; border-radius: 2px; background: var(--c); vertical-align: -1px; }
+  .section { margin-top: 16px; }
+  .section h3 { font-size: 1em; font-weight: 500; margin: 0 0 6px; }
+  .big { font-size: 2em; font-weight: 400; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 4px 0; }
+  .row label { flex: 1; }
+  input { font: inherit; color: var(--primary-text-color); background: transparent;
+    border: 1px solid var(--divider-color); border-radius: 4px; padding: 4px 6px; }
+  input[type=number] { width: 4.5em; }
+  input[type=range] { flex: 2; }
+  table { border-collapse: collapse; }
+  td { padding: 2px 8px 2px 0; }
+  td:first-child { width: 2.5em; }
+  button { font: inherit; color: var(--text-primary-color, #fff);
+    background: var(--primary-color); border: none; border-radius: 4px; padding: 6px 14px;
+    cursor: pointer; }
+  button[disabled] { opacity: 0.5; cursor: default; }
+  ul { margin: 0; padding-left: 18px; }
+  .error { color: var(--error-color, #db4437); }
+  .tip { pointer-events: none; }
+`;
+
+export function text(hass) {
+  const lang = (hass?.locale?.language || hass?.language || "en").split("-")[0];
+  return TEXT[lang] || TEXT.en;
+}
+
+export function zone(hass) {
+  return hass?.config?.time_zone;
+}
+
+export function fmtTime(hass, iso) {
+  return new Date(iso).toLocaleTimeString(hass?.locale?.language, {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: zone(hass),
+  });
+}
+
+export function fmtDayTime(hass, iso) {
+  return new Date(iso).toLocaleString(hass?.locale?.language, {
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: zone(hass),
+  });
+}
+
+export function localInput(hass, iso) {
+  if (!iso) return "";
+  const parts = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: zone(hass),
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date(iso));
+  return parts.replace(" ", "T").slice(0, 16);
+}
+
+export function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+export function num(value, digits = 0) {
+  return value == null || Number.isNaN(value) ? "–" : Number(value).toFixed(digits);
+}
+
+export function stateOf(hass, entityId) {
+  return entityId ? hass.states[entityId] : undefined;
+}
+
+export function slotHours(slots) {
+  if (slots.length < 2) return 0.25;
+  return (Date.parse(slots[1].start) - Date.parse(slots[0].start)) / 3_600_000;
+}
+
+export function segments(modes, end) {
+  return modes.map((m, i) => ({
+    ...m,
+    from: Date.parse(m.start),
+    to: i + 1 < modes.length ? Date.parse(modes[i + 1].start) : end,
+  }));
+}
+
+export class EosBridgeBase extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._data = undefined;
+    this._error = undefined;
+    this._loaded = 0;
+  }
+
+  setConfig(config) {
+    this._config = config || {};
+  }
+
+  set hass(hass) {
+    const first = !this._hass;
+    this._hass = hass;
+    if (first || Date.now() - this._loaded > REFRESH_MS) this._load();
+    else if (!this._editing()) this._render();
+  }
+
+  connectedCallback() {
+    this._timer = setInterval(() => this._load(), REFRESH_MS);
+  }
+
+  disconnectedCallback() {
+    clearInterval(this._timer);
+  }
+
+  _editing() {
+    const active = this.shadowRoot.activeElement;
+    return active && ["INPUT", "BUTTON"].includes(active.tagName);
+  }
+
+  async _load() {
+    if (!this._hass) return;
+    this._loaded = Date.now();
+    try {
+      const msg = { type: "ha_eos/overview" };
+      if (this._config.entry_id) msg.entry_id = this._config.entry_id;
+      this._data = await this._hass.callWS(msg);
+      this._error = undefined;
+    } catch (err) {
+      this._error = err?.code === "not_loaded" ? text(this._hass).notLoaded : err?.message;
+    }
+    if (!this._editing()) this._render();
+  }
+
+  getCardSize() {
+    return 5;
+  }
+}

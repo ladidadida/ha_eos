@@ -4,10 +4,11 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
-from pytest_homeassistant_custom_component.typing import WebSocketGenerator
+from pytest_homeassistant_custom_component.typing import ClientSessionGenerator, WebSocketGenerator
 
 from custom_components.ha_eos.bridge.config import build_site
 from custom_components.ha_eos.domain.site import PlanEntry
+from custom_components.ha_eos.frontend import CARDS_DIR, CARDS_URL
 from tests.common import GRID_IMPORT, MockEos
 
 
@@ -97,3 +98,16 @@ async def test_update_needs_admin(
         {"type": "ha_eos/vehicle/update", "vehicle": "ev1", "cheap_price_ct_kwh": 20}
     )
     assert (await client.receive_json())["error"]["code"] == "unauthorized"
+
+
+async def test_cards_are_served(
+    hass: HomeAssistant,
+    mock_eos: MockEos,
+    config_entry: MockConfigEntry,
+    hass_client: ClientSessionGenerator,
+) -> None:
+    await setup(hass, config_entry)
+    client = await hass_client()
+    for name in CARDS_DIR.glob("*.js"):
+        response = await client.get(f"{CARDS_URL}/{name.name}")
+        assert response.status == 200, name
