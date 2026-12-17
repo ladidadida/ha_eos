@@ -151,6 +151,8 @@ def tariff_settings(options: Mapping[str, Any]) -> dict[str, Any]:
         settings["elecfee/elecfeefixed/consumption_percent_amt"] = _all_day(
             float(options.get(CONF_VAT_PERCENT) or 0)
         )
+        settings["elecfee/elecfeefixed/feedin_amt_kwh"] = _all_day(0.0)
+        settings["elecfee/elecfeefixed/feedin_percent_amt"] = _all_day(0.0)
         settings["elecfee/provider"] = "ElecFeeFixed"
     elif tariff is Tariff.TIBBER:
         settings["elecprice/tibber/access_token"] = options.get(CONF_TIBBER_TOKEN)

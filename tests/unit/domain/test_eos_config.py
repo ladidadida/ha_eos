@@ -36,6 +36,8 @@ def test_dynamic_tariff() -> None:
         "elecprice/provider": "ElecPriceEnergyCharts",
         "elecfee/elecfeefixed/consumption_amt_kwh": _day(0.18),
         "elecfee/elecfeefixed/consumption_percent_amt": _day(19.0),
+        "elecfee/elecfeefixed/feedin_amt_kwh": _day(0.0),
+        "elecfee/elecfeefixed/feedin_percent_amt": _day(0.0),
         "elecfee/provider": "ElecFeeFixed",
     }
 
