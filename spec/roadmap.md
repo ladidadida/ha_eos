@@ -32,8 +32,23 @@
 - [x] User targets: charge target, departure time
 - [x] EOS settings from HA (horizon, slot size, forecast providers)
 - [x] PV planes, tariff, feed-in tariff and yearly consumption from HA
-- [ ] Publish `eos-client` to PyPI and add it to the manifest `requirements`
-- [ ] HACS release
+- [x] Publish `eos-client` to PyPI and add it to the manifest `requirements`
+- [x] HACS release
+
+## Phase 5 – Vehicle charge plans
+
+The bridge passes EOS one target per vehicle (SoC by a deadline) and, optionally, a value for
+energy above it; all plans below reduce to these two.
+
+- [ ] Cheap charging: energy up to the charge limit is worth X ct/kWh (`soc_value_steps`), so EOS
+  also charges whenever grid power (with losses) or PV surplus costs less
+- [ ] Weekly plan in the vehicle configuration: per weekday an optional time and target SoC; the
+  next upcoming entry becomes `min_soc_percentage` and `min_soc_deadline_datetime` (a daily target
+  is the same entry on every day; no entry means no target)
+- [ ] One-off target (date, time, SoC) with an on/off switch; it takes precedence over the weekly
+  plan until its deadline has passed
+- [ ] Sensor showing the target currently passed to EOS (e.g. "Wed 07:30 → 100 %")
+- [ ] Replace the current charge target number and daily departure time
 
 ## Later
 
