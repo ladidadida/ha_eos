@@ -41,9 +41,10 @@
   nearly suffice; keep immediate runs only where a user waits for a reaction
 - [x] Remove the built-in vehicle SoC correction in favor of a documented HA helper recipe
   (manual SoC, correction flag, template sensor adding wallbox energy since the last known SoC)
-- [ ] Report EOS upstream issues found in operation: a failing forecast provider aborts the whole
-  run despite a stored forecast; a failed run returns only a generic error; log API filters and
-  `tail` do not work
+- [x] EOS upstream issues found in operation: a failing forecast provider no longer aborts the
+  run, failed runs report their cause and the log API filters work (all fixed in EOS v0.4.1)
+- [ ] Report to EOS: Forecast.Solar is asked again on every run after HTTP 429 (failures not
+  cached, `Retry-After` ignored)
 
 ## Phase 5 – Vehicle charge plans
 
