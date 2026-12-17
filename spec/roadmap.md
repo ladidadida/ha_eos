@@ -35,6 +35,16 @@
 - [x] Publish `eos-client` to PyPI and add it to the manifest `requirements`
 - [x] HACS release
 
+## Next
+
+- [ ] Review event-triggered runs (plug, target, SoC correction, button): the interval run should
+  nearly suffice; keep immediate runs only where a user waits for a reaction
+- [ ] Remove the built-in vehicle SoC correction in favor of a documented HA helper recipe
+  (manual SoC, correction flag, template sensor adding wallbox energy since the last known SoC)
+- [ ] Report EOS upstream issues found in operation: a failing forecast provider aborts the whole
+  run despite a stored forecast; a failed run returns only a generic error; log API filters and
+  `tail` do not work
+
 ## Phase 5 – Vehicle charge plans
 
 The bridge passes EOS one target per vehicle (SoC by a deadline) and, optionally, a value for
@@ -71,10 +81,6 @@ Everything adjustable stays an entity, so standard cards and automations keep wo
 - Graphical site editor
 - Historical import from the HA recorder
 - Dynamic vehicle ↔ wallbox assignment (e.g. RFID tag)
-- Charge target as energy (kWh) for vehicles without a reliable SoC: the SoC passed to EOS is the
-  energy charged since plug-in (wallbox energy meter) over the capacity, the target the energy over
-  the capacity
 - Phase switching controlled by the integration
 - Parameters of further providers (time-of-use windows, VRM, …) from HA
-- Apply instructions exactly at slot boundaries
 - Additional operating modes (instant charging, PV surplus only, manual override)
