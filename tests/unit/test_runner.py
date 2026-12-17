@@ -18,6 +18,7 @@ from custom_components.ha_eos.runner import (
     FAILED_RUNS_ISSUE_AFTER,
     ISSUE_RUNS_FAILING,
     VehicleTargets,
+    next_run_time,
     target_config,
 )
 from custom_components.ha_eos.site import METER_GRID_IMPORT, pv_meter_key
@@ -367,3 +368,19 @@ async def test_unplugging_drops_the_soc_correction(
     await hass.async_block_till_done()
     assert last_request(mock_eos)["soc"]["ev1"] == 30
     assert hass.states.get(correction).state == "unknown"  # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize(
+    ("now", "expected"),
+    [
+        ("07:03:00", "07:15:05"),
+        ("07:00:02", "07:00:05"),
+        ("07:00:05", "07:15:05"),
+        ("07:59:59", "08:00:05"),
+    ],
+)
+def test_runs_start_shortly_after_each_interval(now: str, expected: str) -> None:
+    def at(clock: str) -> datetime:
+        return datetime.fromisoformat(f"2026-12-17T{clock}+01:00")
+
+    assert next_run_time(at(now), timedelta(minutes=15)) == at(expected)

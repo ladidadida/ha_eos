@@ -15,7 +15,10 @@ from homeassistant.const import (
 )
 from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
+from homeassistant.helpers.event import (
+    async_track_point_in_utc_time,
+    async_track_state_change_event,
+)
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import EnergyConverter
 
@@ -27,6 +30,7 @@ from .site import Site, Vehicle
 
 ISSUE_RUNS_FAILING = "runs_failing"
 FAILED_RUNS_ISSUE_AFTER = 3
+RUN_DELAY = timedelta(seconds=5)
 
 ENERGY_UNITS = {
     UnitOfEnergy.WATT_HOUR,
@@ -42,6 +46,17 @@ class VehicleTargets:
     charge_target: float = 0.0
     charge_limit: float = 100.0
     departure: time | None = None
+
+
+def slot_start(at: datetime, interval: timedelta) -> datetime:
+    """Start of the interval containing ``at``, counted from the Unix epoch."""
+    seconds = interval.total_seconds()
+    return dt_util.utc_from_timestamp(at.timestamp() // seconds * seconds)
+
+
+def next_run_time(now: datetime, interval: timedelta) -> datetime:
+    """Shortly after the next interval start, so each run plans a fresh slot."""
+    return slot_start(now - RUN_DELAY, interval) + interval + RUN_DELAY
 
 
 def next_departure(departure: time | None, now: datetime) -> datetime | None:
@@ -177,6 +192,7 @@ class EosRunner:
         self._written_targets: dict[str, dict[str, Any]] = {}
         self._lock = asyncio.Lock()
         self._unsubscribe: list[CALLBACK_TYPE] = []
+        self._cancel_interval: CALLBACK_TYPE | None = None
         self._listeners: list[CALLBACK_TYPE] = []
 
     async def async_sync_config(self) -> None:
@@ -201,9 +217,7 @@ class EosRunner:
 
     @callback
     def async_start(self) -> None:
-        self._unsubscribe.append(
-            async_track_time_interval(self.hass, self._async_interval, self.interval)
-        )
+        self._schedule_interval()
         plugged = {
             entity_id: v.device_id
             for v in self.site.vehicles
@@ -228,6 +242,9 @@ class EosRunner:
 
     @callback
     def async_stop(self) -> None:
+        if self._cancel_interval is not None:
+            self._cancel_interval()
+            self._cancel_interval = None
         while self._unsubscribe:
             self._unsubscribe.pop()()
 
@@ -236,7 +253,14 @@ class EosRunner:
         self._listeners.append(listener)
         return lambda: self._listeners.remove(listener)
 
+    @callback
+    def _schedule_interval(self) -> None:
+        self._cancel_interval = async_track_point_in_utc_time(
+            self.hass, self._async_interval, next_run_time(dt_util.utcnow(), self.interval)
+        )
+
     async def _async_interval(self, now: datetime) -> None:
+        self._schedule_interval()
         await self.async_run("interval")
 
     async def async_push_meters(self, at: datetime) -> None:

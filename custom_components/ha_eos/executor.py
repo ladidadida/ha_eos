@@ -36,9 +36,11 @@ from .commands import (
 )
 from .const import DOMAIN, LOGGER
 from .coordinator import EosCoordinator
+from .runner import slot_start
 from .site import Battery, Fallback, Site, Wallbox
 
 ISSUE_FALLBACK = "fallback_active"
+FRESH_PLAN_WAIT = timedelta(minutes=2)
 POWER_UNITS = {str(unit) for unit in UnitOfPower}
 
 
@@ -91,10 +93,17 @@ def wallbox_targets(wallbox: Wallbox, command: WallboxCommand) -> list[Target]:
 class EosExecutor:
     """Writes commands of controlled devices; falls back without a valid command."""
 
-    def __init__(self, hass: HomeAssistant, coordinator: EosCoordinator, site: Site) -> None:
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        coordinator: EosCoordinator,
+        site: Site,
+        interval: timedelta | None = None,
+    ) -> None:
         self.hass = hass
         self.coordinator = coordinator
         self.site = site
+        self.interval = interval
         self.controlled: set[str] = set()
         self.fallback: set[str] = set()
         self.fallback_names: set[str] = set()
@@ -157,8 +166,18 @@ class EosExecutor:
         self._held[battery.device_id] = (mode, command)
         return command
 
+    def awaits_fresh_plan(self, at: datetime) -> bool:
+        """True early in an interval whose run has not replaced the plan yet."""
+        plan = self.coordinator.data.plan if self.coordinator.data else None
+        if plan is None or self.interval is None or plan.is_expired(at):
+            return False
+        start = slot_start(at, self.interval)
+        return plan.generated_at < start and at - start < FRESH_PLAN_WAIT
+
     async def async_execute(self) -> None:
         async with self._lock:
+            if self.awaits_fresh_plan(dt_util.now()):
+                return
             fallback: dict[str, str] = {}
             without_plan: set[str] = set()
             for device_id, name, targets, falls_back in self.commands(dt_util.now()):

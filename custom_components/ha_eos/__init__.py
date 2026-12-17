@@ -71,7 +71,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: EosConfigEntry) -> bool:
         configuration_url=entry.data[CONF_URL],
     )
     coordinator.hub_device_id = hub.id
-    executor = EosExecutor(hass, coordinator, site)
+    executor = EosExecutor(hass, coordinator, site, interval)
     entry.runtime_data = EosRuntimeData(coordinator, runner, executor, site)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

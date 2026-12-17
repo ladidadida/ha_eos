@@ -121,7 +121,8 @@ Errors come as RFC 7807 problem details (`title`, `detail`); unknown routes retu
   forecasts fresh but does not plan on its own. Reason: automatic runs cannot know whether a
   vehicle is plugged in and treat every vehicle as always available.
 - Runs happen on a configurable interval, when a vehicle is plugged in or out, and on demand
-  (button).
+  (button). Interval runs start 5 s after each multiple of the interval (counted from the Unix
+  epoch, so 15 minutes means :00, :15, :30, :45), so every EOS slot starts with a fresh plan.
 - Each run passes the SoC of every battery and vehicle with a mapped SoC entity (`soc`) and, for
   vehicles with a plug entity that are not plugged in, `vehicle_available` with `false` for every
   control slot (`horizon_hours * 3600 / interval_sec` values). Plugged in means available for the
@@ -191,6 +192,9 @@ assume a fixed resolution.
   differs (numbers: by more than half a step), converted to the entity's power unit, rounded to its
   step and capped at its maximum. A value below the entity's minimum or an unavailable entity is
   skipped with a warning. Switching control off leaves the last values in place.
+- Within the first 2 minutes of an interval the executor writes nothing while the plan was
+  generated before the interval started; the old plan's next slot may still be the one EOS is
+  about to replace. Afterwards, or once a fresh plan arrives, it executes as usual.
 - A battery's switches that turn off are written before its setpoints and those that turn on
   after them, so a setpoint reaches a device that only accepts it in a mode the switch selects.
 - A wallbox without enable switch is stopped with setpoint 0.

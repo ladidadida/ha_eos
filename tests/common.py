@@ -11,7 +11,7 @@ from homeassistant.config_entries import ConfigSubentryData
 FIXTURES = Path(__file__).parent.parent / "packages" / "eos-client" / "tests" / "fixtures"
 URL = "http://eos.local:8503"
 # Inside the fixture plan: ev1 charges at full rate, bat1 and bat2 self-consume.
-NOW = "2026-12-12T22:40:00+01:00"
+NOW = "2026-12-12T22:43:00+01:00"
 
 SOC_BAT1 = "sensor.bat1_soc"
 BAT1_GRID_CHARGE = "input_number.bat1_grid_charge_power"

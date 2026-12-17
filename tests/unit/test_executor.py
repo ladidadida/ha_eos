@@ -229,3 +229,23 @@ def test_battery_switches_off_first_and_on_last(config_entry: MockConfigEntry) -
     discharge = [t.entity_id for t in battery_targets(battery, BatteryCommand(0, 5000, False, 0))]
     assert discharge[0] == BAT1_PV_CHARGE
     assert discharge[-1] == BAT1_DISCHARGE_ENABLE
+
+
+async def test_waits_for_the_plan_of_a_new_interval(
+    hass: HomeAssistant,
+    services: Services,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    executor = config_entry.runtime_data.executor
+    plan = config_entry.runtime_data.coordinator.data.plan
+    assert plan is not None
+    at = dt_util.parse_datetime("2026-12-12T22:45:30+01:00")
+    assert at is not None
+    assert executor.awaits_fresh_plan(at)
+    assert not executor.awaits_fresh_plan(at + timedelta(minutes=2))
+    assert not executor.awaits_fresh_plan(plan.generated_at + timedelta(seconds=1))
+
+    freezer.move_to(at)
+    await control(hass, config_entry, "bat1")
+    assert not services.set_value
