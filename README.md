@@ -31,15 +31,53 @@ Everything EOS needs to plan is set in Home Assistant; nothing has to be configu
      are two inverters.
      Its wear cost per kWh keeps EOS from cycling it for small price differences, and a minimum
      mode duration keeps slow batteries from switching for single quarter hours.
-   - **Electric vehicle** and its **wallbox**.
-     If the car's state of charge is outdated when you plug in, set the vehicle's Corrected state of
-     charge; it applies until the car reports a new value or is unplugged.
+   - **Electric vehicle** and its **wallbox**. If the car reports its state of charge only now and
+     then (cloud data), see [Vehicle state of charge](#vehicle-state-of-charge).
 4. Nothing is controlled until a device's Control switch is turned on. Until then the Planned …
    sensors show what the integration would do. A wallbox needs a current or power setpoint; it is
    only written once Control is on.
 
 The integration takes over the device configuration in EOS. Keep the EOS Home Assistant adapter
 switched off.
+
+## Vehicle state of charge
+
+Many cars report their state of charge through a cloud service, often only every 30 minutes and
+sometimes outdated when you plug in. The integration uses whatever sensor you give it, so build a
+better one with Home Assistant helpers:
+
+1. Helpers (Settings → Devices & services → Helpers):
+   - Number `input_number.car_soc_manual`, 0–100 %, to type in the real state of charge.
+   - Number `input_number.car_soc_base_energy`, 0–200000 Wh: the wallbox energy at the last known
+     state of charge.
+   - Toggle `input_boolean.car_soc_correction`: on while the typed-in value applies.
+2. Automations:
+   - When `input_number.car_soc_manual` changes: turn the toggle on and set the base energy to the
+     wallbox's charged energy.
+   - When the car's SoC sensor changes (not from or to `unknown`/`unavailable`): turn the toggle
+     off and set the base energy to the wallbox's charged energy.
+   - When the car is plugged in: set the base energy to 0 (the wallbox counts each session from
+     0). When it is unplugged: turn the toggle off.
+3. Template sensor (helper "Template → Sensor", unit %, device class battery), with the car's SoC
+   sensor, the wallbox's charged energy in Wh, an assumed charging efficiency of 0.9 and the
+   battery capacity in Wh:
+
+   ```jinja
+   {% set base = states('input_number.car_soc_manual')
+        if is_state('input_boolean.car_soc_correction', 'on')
+        else states('sensor.car_soc') %}
+   {% if is_number(base) %}
+     {% set charged = [states('sensor.wallbox_charged_energy') | float(0)
+          - states('input_number.car_soc_base_energy') | float(0), 0] | max %}
+     {{ [base | float + charged * 0.9 / 58000 * 100, 100] | min | round(1) }}
+   {% else %}{{ none }}{% endif %}
+   ```
+
+4. Use the template sensor as the vehicle's state of charge sensor. The next run uses a corrected
+   value; press Optimize now to plan at once.
+
+While charging, the sensor adds the charged energy, so EOS sees the rising state of charge between
+the car's reports.
 
 ## Layout
 

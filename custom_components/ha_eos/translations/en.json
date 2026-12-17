@@ -417,8 +417,7 @@
       } },
     "number": {
       "charge_target": { "name": "Charge target" },
-      "charge_limit": { "name": "Charge limit" },
-      "soc_correction": { "name": "Corrected state of charge" }
+      "charge_limit": { "name": "Charge limit" }
     },
     "switch": { "control": {
         "name": "Control"

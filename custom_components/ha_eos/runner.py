@@ -10,6 +10,7 @@ from typing import Any
 from homeassistant.const import (
     ATTR_UNIT_OF_MEASUREMENT,
     PERCENTAGE,
+    STATE_OFF,
     STATE_ON,
     UnitOfEnergy,
 )
@@ -138,25 +139,14 @@ def vehicle_plugged_in(hass: HomeAssistant, site: Site, vehicle: Vehicle) -> boo
     return None
 
 
-@dataclass(frozen=True, slots=True)
-class SocCorrection:
-    """A SoC set by hand; ``sensor_value`` is what the SoC sensor showed at that time."""
-
-    value: float
-    sensor_value: float | None
-
-
 def build_run_request(
     hass: HomeAssistant,
     site: Site,
     control_slots: int,
-    corrections: dict[str, SocCorrection] | None = None,
 ) -> dict[str, Any]:
     soc: dict[str, float] = {}
     for device in site.storages:
-        if (correction := (corrections or {}).get(device.device_id)) is not None:
-            soc[device.device_id] = correction.value
-        elif (value := read_soc(hass, device.soc_entity)) is not None:
+        if (value := read_soc(hass, device.soc_entity)) is not None:
             soc[device.device_id] = value
     unplugged = {
         vehicle.device_id: [False] * control_slots
@@ -188,7 +178,6 @@ class EosRunner:
         self.targets: dict[str, VehicleTargets] = {
             v.device_id: VehicleTargets() for v in site.vehicles
         }
-        self.soc_corrections: dict[str, SocCorrection] = {}
         self._written_targets: dict[str, dict[str, Any]] = {}
         self._lock = asyncio.Lock()
         self._unsubscribe: list[CALLBACK_TYPE] = []
@@ -228,10 +217,8 @@ class EosRunner:
             @callback
             def plug_changed(event: Event[EventStateChangedData]) -> None:
                 old, new = event.data["old_state"], event.data["new_state"]
-                if old is None or new is None or old.state == new.state:
+                if old is None or new is None or old.state != STATE_OFF or new.state != STATE_ON:
                     return
-                if new.state != STATE_ON:
-                    self.async_correct_soc(plugged[event.data["entity_id"]], None, run=False)
                 self.hass.async_create_task(
                     self.async_run("plug", [plugged[event.data["entity_id"]]])
                 )
@@ -288,30 +275,6 @@ class EosRunner:
             setattr(targets, key, value)
         self.hass.async_create_task(self.async_run("target", [vehicle_id]))
 
-    @callback
-    def async_correct_soc(self, vehicle_id: str, value: float | None, run: bool = True) -> None:
-        """Use ``value`` as the vehicle's SoC until its sensor reports a new one."""
-        if value is None:
-            if self.soc_corrections.pop(vehicle_id, None) is None:
-                return
-        else:
-            vehicle = self.site.vehicle(vehicle_id)
-            sensor = read_soc(self.hass, vehicle.soc_entity) if vehicle else None
-            self.soc_corrections[vehicle_id] = SocCorrection(value, sensor)
-        self._notify()
-        if run:
-            self.hass.async_create_task(self.async_run("soc", [vehicle_id]))
-
-    def _expire_soc_corrections(self) -> None:
-        for vehicle in self.site.vehicles:
-            correction = self.soc_corrections.get(vehicle.device_id)
-            if correction is None:
-                continue
-            sensor = read_soc(self.hass, vehicle.soc_entity)
-            if sensor is not None and sensor != correction.sensor_value:
-                del self.soc_corrections[vehicle.device_id]
-                self._notify()
-
     def _notify(self) -> None:
         for listener in list(self._listeners):
             listener()
@@ -326,10 +289,7 @@ class EosRunner:
                 )
                 await self.async_push_meters(now)
                 await self.async_push_targets(now)
-                self._expire_soc_corrections()
-                request = build_run_request(
-                    self.hass, self.site, control_slots, self.soc_corrections
-                )
+                request = build_run_request(self.hass, self.site, control_slots)
                 if changed_devices:
                     request["changed_devices"] = changed_devices
                 await self.client.run_energy_management(request)

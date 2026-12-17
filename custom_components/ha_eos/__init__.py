@@ -10,6 +10,7 @@ from homeassistant.const import CONF_URL, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
@@ -71,6 +72,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: EosConfigEntry) -> bool:
         configuration_url=entry.data[CONF_URL],
     )
     coordinator.hub_device_id = hub.id
+    _remove_retired_entities(hass, entry, site)
     executor = EosExecutor(hass, coordinator, site, interval)
     entry.runtime_data = EosRuntimeData(coordinator, runner, executor, site)
 
@@ -81,6 +83,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: EosConfigEntry) -> bool:
     entry.async_on_unload(coordinator.async_add_listener(executor.async_schedule))
     entry.async_create_background_task(hass, runner.async_run("setup"), "ha_eos initial run")
     return True
+
+
+def _remove_retired_entities(hass: HomeAssistant, entry: EosConfigEntry, site: Site) -> None:
+    registry = er.async_get(hass)
+    for vehicle in site.vehicles:
+        unique_id = f"{entry.entry_id}_{vehicle.device_id}_soc_correction"
+        if entity_id := registry.async_get_entity_id("number", DOMAIN, unique_id):
+            registry.async_remove(entity_id)
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: EosConfigEntry) -> None:

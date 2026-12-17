@@ -37,9 +37,9 @@
 
 ## Next
 
-- [ ] Review event-triggered runs (plug, target, SoC correction, button): the interval run should
+- [x] Review event-triggered runs (plug, target, SoC correction, button): the interval run should
   nearly suffice; keep immediate runs only where a user waits for a reaction
-- [ ] Remove the built-in vehicle SoC correction in favor of a documented HA helper recipe
+- [x] Remove the built-in vehicle SoC correction in favor of a documented HA helper recipe
   (manual SoC, correction flag, template sensor adding wallbox energy since the last known SoC)
 - [ ] Report EOS upstream issues found in operation: a failing forecast provider aborts the whole
   run despite a stored forecast; a failed run returns only a generic error; log API filters and

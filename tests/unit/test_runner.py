@@ -127,10 +127,21 @@ async def test_wallbox_connection_takes_precedence(
 
     hass.states.async_set(CONNECTED_WB1, "off")
     await hass.async_block_till_done()
-    assert mock_eos.run_energy_management.call_count == 2
-    request = last_request(mock_eos)
-    assert request["changed_devices"] == ["ev1"]
-    assert request["vehicle_available"] == {"ev1": [False] * 96}
+    await config_entry.runtime_data.runner.async_run("interval")
+    assert last_request(mock_eos)["vehicle_available"] == {"ev1": [False] * 96}
+
+
+async def test_only_plugging_in_triggers_a_run(
+    hass: HomeAssistant,
+    mock_eos: MockEos,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await setup(hass, config_entry, freezer)
+    for state in ("off", "unavailable", "on"):
+        hass.states.async_set(PLUG_EV1, state)
+        await hass.async_block_till_done()
+    assert mock_eos.run_energy_management.call_count == 1
 
 
 async def test_interval_triggers_run(
@@ -312,62 +323,6 @@ async def test_target_change_writes_config_and_plans_vehicle(
     assert last_request(mock_eos)["changed_devices"] == ["ev1"]
     state = hass.states.get(target)
     assert state is not None and float(state.state) == 80
-
-
-async def test_soc_correction_until_the_sensor_reports(
-    hass: HomeAssistant,
-    mock_eos: MockEos,
-    config_entry: MockConfigEntry,
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    await setup(hass, config_entry, freezer)
-    correction = er.async_get(hass).async_get_entity_id(
-        "number", DOMAIN, f"{config_entry.entry_id}_ev1_soc_correction"
-    )
-    assert correction
-    assert hass.states.get(correction).state == "unknown"  # type: ignore[union-attr]
-
-    await hass.services.async_call(
-        "number", "set_value", {ATTR_ENTITY_ID: correction, "value": 62}, blocking=True
-    )
-    await hass.async_block_till_done()
-    assert last_request(mock_eos)["soc"]["ev1"] == 62
-    assert last_request(mock_eos)["changed_devices"] == ["ev1"]
-    state = hass.states.get(correction)
-    assert state is not None and float(state.state) == 62
-    assert state.attributes["sensor_value"] == 30
-
-    hass.states.async_set(SOC_EV1, "65", {ATTR_UNIT_OF_MEASUREMENT: PERCENTAGE})
-    await hass.services.async_call(
-        "number", "set_value", {ATTR_ENTITY_ID: correction, "value": 62}, blocking=True
-    )
-    await hass.async_block_till_done()
-    assert last_request(mock_eos)["soc"]["ev1"] == 62
-
-    hass.states.async_set(SOC_EV1, "66", {ATTR_UNIT_OF_MEASUREMENT: PERCENTAGE})
-    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=16))
-    await hass.async_block_till_done()
-    assert last_request(mock_eos)["soc"]["ev1"] == 66
-    assert hass.states.get(correction).state == "unknown"  # type: ignore[union-attr]
-
-
-async def test_unplugging_drops_the_soc_correction(
-    hass: HomeAssistant,
-    mock_eos: MockEos,
-    config_entry: MockConfigEntry,
-    freezer: FrozenDateTimeFactory,
-) -> None:
-    await setup(hass, config_entry, freezer)
-    correction = er.async_get(hass).async_get_entity_id(
-        "number", DOMAIN, f"{config_entry.entry_id}_ev1_soc_correction"
-    )
-    await hass.services.async_call(
-        "number", "set_value", {ATTR_ENTITY_ID: correction, "value": 62}, blocking=True
-    )
-    hass.states.async_set(PLUG_EV1, "off")
-    await hass.async_block_till_done()
-    assert last_request(mock_eos)["soc"]["ev1"] == 30
-    assert hass.states.get(correction).state == "unknown"  # type: ignore[union-attr]
 
 
 @pytest.mark.parametrize(

@@ -120,19 +120,19 @@ Errors come as RFC 7807 problem details (`title`, `detail`); unknown routes retu
   same planner as the EOS automatic run. It sets `ems.mode` to `PREDICTION`, so EOS keeps its
   forecasts fresh but does not plan on its own. Reason: automatic runs cannot know whether a
   vehicle is plugged in and treat every vehicle as always available.
-- Runs happen on a configurable interval, when a vehicle is plugged in or out, and on demand
-  (button). Interval runs start 5 s after each multiple of the interval (counted from the Unix
+- Runs happen on a configurable interval, when a vehicle is plugged in (its plug entity changes
+  from off to on), when a charge target changes, on demand (button) and at setup. Sensor changes
+  and unplugging do not trigger runs; the next interval run picks them up. Interval runs start 5 s after each multiple of the interval (counted from the Unix
   epoch, so 15 minutes means :00, :15, :30, :45), so every EOS slot starts with a fresh plan.
 - Each run passes the SoC of every battery and vehicle with a mapped SoC entity (`soc`) and, for
   vehicles with a plug entity that are not plugged in, `vehicle_available` with `false` for every
   control slot (`horizon_hours * 3600 / interval_sec` values). Plugged in means available for the
   whole horizon.
 - Plugged in comes from the wallbox's connection entity, else from the vehicle's plug entity. The
-  wallbox state is live; vehicle cloud data can lag by half an hour. Both trigger runs.
-- A vehicle's `Corrected state of charge` number overrides its SoC entity when the cloud value is
-  outdated. Setting it triggers a run. It is cleared once the SoC entity reports a value other
-  than the one it showed when the correction was set (kept in the `sensor_value` attribute, so a
-  restart keeps the correction), or when the vehicle is unplugged.
+  wallbox state is live; vehicle cloud data can lag by half an hour.
+- Outdated vehicle SoC is not corrected by the integration; the README describes a helper recipe
+  (manual value, correction flag, template sensor adding wallbox energy). The retired `Corrected
+  state of charge` number is removed from the entity registry at setup.
 - Before each run the meter readings (grid import, grid export, household load, PV production per
   inverter) are pushed as `PUT /v1/measurement/value` in kWh to measurement keys owned by the
   integration (`ha_eos-<meter>` ), which are registered in `measurement.*_emr_keys`.

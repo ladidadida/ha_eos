@@ -3,8 +3,10 @@ from __future__ import annotations
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.ha_eos.const import DOMAIN
 from eos_client import EosConnectionError, EosUnsupportedVersionError
 from tests.common import MockEos
 
@@ -50,3 +52,16 @@ async def test_first_refresh_failure_retries(
     await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
     assert config_entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def test_retired_soc_correction_entity_is_removed(
+    hass: HomeAssistant, mock_eos: MockEos, config_entry: MockConfigEntry
+) -> None:
+    config_entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    retired = registry.async_get_or_create(
+        "number", DOMAIN, f"{config_entry.entry_id}_ev1_soc_correction", config_entry=config_entry
+    )
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert registry.async_get(retired.entity_id) is None
