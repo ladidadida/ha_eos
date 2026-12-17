@@ -1,4 +1,4 @@
-"""Switches that put devices under the control of the integration."""
+"""Control switches of devices and the one-off charge target switch of vehicles."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from . import EosConfigEntry
 from .coordinator import DeviceKind, EosCoordinator
 from .entity import EosDeviceEntity
 from .executor import EosExecutor
+from .runner import EosRunner
 
 PARALLEL_UPDATES = 0
 
@@ -35,6 +36,11 @@ async def async_setup_entry(
                 )
             ],
             config_subentry_id=device.subentry_id,
+        )
+    for vehicle in data.site.vehicles:
+        async_add_entities(
+            [EosOneOffSwitch(data.coordinator, data.runner, vehicle.device_id, vehicle.name)],
+            config_subentry_id=vehicle.subentry_id,
         )
 
 
@@ -75,4 +81,38 @@ class EosControlSwitch(EosDeviceEntity, SwitchEntity, RestoreEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:
         self._attr_is_on = False
         self._executor.async_set_controlled(self.device_id, False)
+        self.async_write_ha_state()
+
+
+class EosOneOffSwitch(EosDeviceEntity, SwitchEntity, RestoreEntity):
+    """On: the one-off target applies; turns off once its time has passed."""
+
+    _attr_translation_key = "one_off"
+
+    def __init__(
+        self, coordinator: EosCoordinator, runner: EosRunner, device_id: str, name: str
+    ) -> None:
+        super().__init__(coordinator, device_id, name, DeviceKind.VEHICLE, "one_off")
+        self._runner = runner
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def is_on(self) -> bool:
+        return self._runner.targets[self.device_id].one_off_active
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if (last := await self.async_get_last_state()) is not None:
+            self._runner.targets[self.device_id].one_off_active = last.state == STATE_ON
+        self.async_on_remove(self._runner.async_add_listener(self.async_write_ha_state))
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        self._runner.async_update_targets(self.device_id, one_off_active=True)
+        self.async_write_ha_state()
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self._runner.async_update_targets(self.device_id, one_off_active=False)
         self.async_write_ha_state()

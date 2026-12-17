@@ -24,6 +24,7 @@ from homeassistant.const import (
     UnitOfPower,
 )
 from homeassistant.core import callback
+from homeassistant.data_entry_flow import section as form_section
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     BooleanSelector,
@@ -39,6 +40,7 @@ from homeassistant.helpers.selector import (
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
+    TimeSelector,
 )
 from homeassistant.util import slugify
 
@@ -55,6 +57,7 @@ from .const import (
     CONF_AZIMUTH,
     CONF_BIDDING_ZONE,
     CONF_CAPACITY_WH,
+    CONF_CHEAP_PRICE_CT_KWH,
     CONF_CONNECTED_ENTITY,
     CONF_CURRENT_SETPOINT_ENTITY,
     CONF_DEVICE_ID,
@@ -101,6 +104,7 @@ from .const import (
     CONF_USE_HA_LOCATION,
     CONF_VAT_PERCENT,
     CONF_VEHICLE,
+    CONF_WEEKLY_PLAN,
     CONF_YEAR_ENERGY_KWH,
     DEFAULT_BIDDING_ZONE,
     DEFAULT_MAX_CURRENT_A,
@@ -115,6 +119,7 @@ from .const import (
     SUBENTRY_PV_PLANE,
     SUBENTRY_VEHICLE,
     SUBENTRY_WALLBOX,
+    WEEKDAYS,
     provider_option,
 )
 from .site import PV_KEY_SETTINGS, Fallback, Phases, Tariff
@@ -522,12 +527,35 @@ class BatterySubentryFlow(_DeviceSubentryFlow):
 
 
 class VehicleSubentryFlow(_DeviceSubentryFlow):
+    def _validate(self, user_input: dict[str, Any]) -> dict[str, str]:
+        plan = user_input.get(CONF_WEEKLY_PLAN) or {}
+        for day in WEEKDAYS:
+            if (plan.get(f"{day}_time") is None) != (plan.get(f"{day}_soc") is None):
+                return {"base": "plan_incomplete"}
+        return {}
+
     def _schema(self, device_id: str | None) -> dict[Any, Any]:
+        plan: dict[Any, Any] = {}
+        for day in WEEKDAYS:
+            plan[probatio.Optional(f"{day}_time")] = TimeSelector()
+            plan[probatio.Optional(f"{day}_soc")] = _percent()
         return {
             probatio.Required(CONF_CAPACITY_WH): _watt_hours(),
             probatio.Required(CONF_MAX_CHARGE_POWER_W): _watts(),
             probatio.Optional(CONF_SOC_ENTITY): SOC_SELECTOR,
             probatio.Optional(CONF_PLUGGED_ENTITY): PLUG_SELECTOR,
+            probatio.Optional(CONF_CHEAP_PRICE_CT_KWH): NumberSelector(
+                NumberSelectorConfig(
+                    min=0,
+                    max=200,
+                    step=0.1,
+                    unit_of_measurement="ct/kWh",
+                    mode=NumberSelectorMode.BOX,
+                )
+            ),
+            probatio.Optional(CONF_WEEKLY_PLAN, default={}): form_section(
+                probatio.Schema(plan), {"collapsed": False}
+            ),
         }
 
 

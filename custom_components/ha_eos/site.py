@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import time
 from enum import StrEnum
 from typing import Any, Final
 
@@ -13,6 +14,7 @@ from .const import (
     CONF_AZIMUTH,
     CONF_BIDDING_ZONE,
     CONF_CAPACITY_WH,
+    CONF_CHEAP_PRICE_CT_KWH,
     CONF_CONNECTED_ENTITY,
     CONF_CURRENT_SETPOINT_ENTITY,
     CONF_DEVICE_ID,
@@ -58,6 +60,7 @@ from .const import (
     CONF_USE_HA_LOCATION,
     CONF_VAT_PERCENT,
     CONF_VEHICLE,
+    CONF_WEEKLY_PLAN,
     CONF_YEAR_ENERGY_KWH,
     DEFAULT_BIDDING_ZONE,
     DOMAIN,
@@ -69,6 +72,7 @@ from .const import (
     SUBENTRY_PV_PLANE,
     SUBENTRY_VEHICLE,
     SUBENTRY_WALLBOX,
+    WEEKDAYS,
     provider_option,
 )
 
@@ -127,6 +131,27 @@ class Vehicle:
     max_charge_power_w: float
     soc_entity: str | None = None
     plugged_entity: str | None = None
+    weekly_plan: tuple[PlanEntry, ...] = ()
+    cheap_price_ct_kwh: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class PlanEntry:
+    """Target SoC by a time of day on a weekday (0 = Monday)."""
+
+    weekday: int
+    departure: time
+    soc: float
+
+
+def weekly_plan(data: Mapping[str, Any]) -> tuple[PlanEntry, ...]:
+    """Complete weekday entries of a vehicle's weekly plan section."""
+    entries = []
+    for weekday, day in enumerate(WEEKDAYS):
+        departure, soc = data.get(f"{day}_time"), data.get(f"{day}_soc")
+        if departure is not None and soc is not None:
+            entries.append(PlanEntry(weekday, time.fromisoformat(departure), float(soc)))
+    return tuple(entries)
 
 
 class Fallback(StrEnum):
@@ -494,6 +519,8 @@ def build_site(entry: ConfigEntry) -> Site:
                     max_charge_power_w=float(data[CONF_MAX_CHARGE_POWER_W]),
                     soc_entity=data.get(CONF_SOC_ENTITY),
                     plugged_entity=data.get(CONF_PLUGGED_ENTITY),
+                    weekly_plan=weekly_plan(data.get(CONF_WEEKLY_PLAN) or {}),
+                    cheap_price_ct_kwh=_float(data.get(CONF_CHEAP_PRICE_CT_KWH)),
                 )
             )
         elif subentry.subentry_type == SUBENTRY_WALLBOX:

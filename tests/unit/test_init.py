@@ -54,13 +54,21 @@ async def test_first_refresh_failure_retries(
     assert config_entry.state is ConfigEntryState.SETUP_RETRY
 
 
-async def test_retired_soc_correction_entity_is_removed(
-    hass: HomeAssistant, mock_eos: MockEos, config_entry: MockConfigEntry
+@pytest.mark.parametrize(
+    ("domain", "key"),
+    [("number", "soc_correction"), ("number", "charge_target"), ("time", "departure")],
+)
+async def test_retired_entities_are_removed(
+    hass: HomeAssistant,
+    mock_eos: MockEos,
+    config_entry: MockConfigEntry,
+    domain: str,
+    key: str,
 ) -> None:
     config_entry.add_to_hass(hass)
     registry = er.async_get(hass)
     retired = registry.async_get_or_create(
-        "number", DOMAIN, f"{config_entry.entry_id}_ev1_soc_correction", config_entry=config_entry
+        domain, DOMAIN, f"{config_entry.entry_id}_ev1_{key}", config_entry=config_entry
     )
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()

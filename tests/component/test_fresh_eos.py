@@ -15,7 +15,7 @@ from homeassistant.const import ATTR_UNIT_OF_MEASUREMENT, CONF_URL, PERCENTAGE
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.ha_eos.const import DOMAIN
+from custom_components.ha_eos.const import DOMAIN, WEEKDAYS
 from eos_client import EosClient
 
 pytestmark = pytest.mark.component
@@ -64,6 +64,9 @@ SITE: list[ConfigSubentryData] = [
             "capacity_wh": 58000,
             "max_charge_power_w": 11000,
             "soc_entity": SOC_CAR,
+            "cheap_price_ct_kwh": 25,
+            "weekly_plan": {f"{day}_time": "07:30:00" for day in WEEKDAYS}
+            | {f"{day}_soc": 80 for day in WEEKDAYS},
         },
     ),
     ConfigSubentryData(
@@ -162,3 +165,7 @@ async def test_site_from_ha_alone_is_planned(
         assert await client.get_config_value(
             "devices/batteries/battery/levelized_cost_of_storage_amt_kwh"
         ) == pytest.approx(0.12)
+        car = await client.get_config_value("devices/electric_vehicles/car")
+        assert car["min_soc_percentage"] == 80
+        assert car["min_soc_deadline_datetime"] is not None
+        assert car["soc_value_steps"] == [[100, 0.25]]

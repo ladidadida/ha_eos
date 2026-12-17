@@ -25,10 +25,10 @@ from .site import Site, build_site
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
     Platform.BUTTON,
+    Platform.DATETIME,
     Platform.NUMBER,
     Platform.SENSOR,
     Platform.SWITCH,
-    Platform.TIME,
 ]
 
 
@@ -87,10 +87,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: EosConfigEntry) -> bool:
 
 def _remove_retired_entities(hass: HomeAssistant, entry: EosConfigEntry, site: Site) -> None:
     registry = er.async_get(hass)
+    retired = (("number", "soc_correction"), ("number", "charge_target"), ("time", "departure"))
     for vehicle in site.vehicles:
-        unique_id = f"{entry.entry_id}_{vehicle.device_id}_soc_correction"
-        if entity_id := registry.async_get_entity_id("number", DOMAIN, unique_id):
-            registry.async_remove(entity_id)
+        for domain, key in retired:
+            unique_id = f"{entry.entry_id}_{vehicle.device_id}_{key}"
+            if entity_id := registry.async_get_entity_id(domain, DOMAIN, unique_id):
+                registry.async_remove(entity_id)
 
 
 async def _async_update_listener(hass: HomeAssistant, entry: EosConfigEntry) -> None:

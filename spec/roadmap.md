@@ -50,15 +50,15 @@
 The bridge passes EOS one target per vehicle (SoC by a deadline) and, optionally, a value for
 energy above it; all plans below reduce to these two.
 
-- [ ] Cheap charging: energy up to the charge limit is worth X ct/kWh (`soc_value_steps`), so EOS
+- [x] Cheap charging: energy up to the charge limit is worth X ct/kWh (`soc_value_steps`), so EOS
   also charges whenever grid power (with losses) or PV surplus costs less
-- [ ] Weekly plan in the vehicle configuration: per weekday an optional time and target SoC; the
+- [x] Weekly plan in the vehicle configuration: per weekday an optional time and target SoC; the
   next upcoming entry becomes `min_soc_percentage` and `min_soc_deadline_datetime` (a daily target
   is the same entry on every day; no entry means no target)
-- [ ] One-off target (date, time, SoC) with an on/off switch; it takes precedence over the weekly
-  plan until its deadline has passed
-- [ ] Sensor showing the target currently passed to EOS (e.g. "Wed 07:30 → 100 %")
-- [ ] Replace the current charge target number and daily departure time
+- [x] One-off target (date, time, SoC) with an on/off switch; the earliest upcoming target of the
+  weekly plan and the one-off target is planned; the switch turns off once its time has passed
+- [x] Sensor showing the target currently passed to EOS (e.g. "Wed 07:30 → 100 %")
+- [x] Replace the current charge target number and daily departure time
 
 ## Phase 6 – User interface
 

@@ -21,7 +21,7 @@ from custom_components.ha_eos.runner import (
     next_run_time,
     target_config,
 )
-from custom_components.ha_eos.site import METER_GRID_IMPORT, pv_meter_key
+from custom_components.ha_eos.site import METER_GRID_IMPORT, PlanEntry, Vehicle, pv_meter_key
 from eos_client import EosApiError
 from tests.common import (
     CONNECTED_WB1,
@@ -273,20 +273,45 @@ async def test_sync_failure_retries_setup(
 
 
 def test_target_config() -> None:
-    now = datetime.fromisoformat("2026-12-12T22:40:00+01:00")
-    assert target_config(VehicleTargets(), now) == {
-        "min_soc_percentage": 0,
+    saturday = datetime.fromisoformat("2026-12-12T22:40:00+01:00")
+    car = Vehicle("ev1", "ev1", "s", 58000, 11000)
+    assert target_config(car, VehicleTargets(), saturday) == {
         "max_soc_percentage": 100,
+        "min_soc_percentage": 0,
         "min_soc_deadline_datetime": None,
+        "soc_value_steps": None,
     }
-    config = target_config(VehicleTargets(90, 80, time(7, 0)), now)
+
+    car = Vehicle(
+        "ev1",
+        "ev1",
+        "s",
+        58000,
+        11000,
+        weekly_plan=(PlanEntry(2, time(7, 30), 100), PlanEntry(5, time(23, 0), 60)),
+        cheap_price_ct_kwh=25,
+    )
+    config = target_config(car, VehicleTargets(), saturday)
+    assert config["min_soc_percentage"] == 60
+    assert config["min_soc_deadline_datetime"] == "2026-12-12T23:00:00+01:00"
+    assert config["soc_value_steps"] == [[100, 0.25]]
+
+    sunday = saturday + timedelta(hours=2)
+    config = target_config(car, VehicleTargets(charge_limit=90), sunday)
+    assert config["min_soc_percentage"] == 90
+    assert config["min_soc_deadline_datetime"] == "2026-12-16T07:30:00+01:00"
+    assert config["soc_value_steps"] == [[90, 0.25]]
+
+    monday = datetime.fromisoformat("2026-12-14T18:00:00+01:00")
+    one_off = VehicleTargets(one_off_soc=80, one_off_at=monday, one_off_active=True)
+    config = target_config(car, one_off, sunday)
     assert config["min_soc_percentage"] == 80
-    assert config["min_soc_deadline_datetime"] == "2026-12-13T07:00:00+01:00"
-    later = target_config(VehicleTargets(departure=time(23, 0)), now)
-    assert later["min_soc_deadline_datetime"] == "2026-12-12T23:00:00+01:00"
+    assert config["min_soc_deadline_datetime"] == monday.isoformat()
+    one_off.one_off_active = False
+    assert target_config(car, one_off, sunday)["min_soc_percentage"] == 100
 
 
-async def test_target_change_writes_config_and_plans_vehicle(
+async def test_one_off_target_is_written_and_expires(
     hass: HomeAssistant,
     mock_eos: MockEos,
     config_entry: MockConfigEntry,
@@ -294,20 +319,30 @@ async def test_target_change_writes_config_and_plans_vehicle(
 ) -> None:
     await setup(hass, config_entry, freezer)
     registry = er.async_get(hass)
-    target = registry.async_get_entity_id(
-        "number", DOMAIN, f"{config_entry.entry_id}_ev1_charge_target"
-    )
-    departure = registry.async_get_entity_id(
-        "time", DOMAIN, f"{config_entry.entry_id}_ev1_departure"
-    )
-    assert target and departure
-    mock_eos.set_config_value.reset_mock()
 
+    def entity(domain: str, key: str) -> str:
+        entity_id = registry.async_get_entity_id(
+            domain, DOMAIN, f"{config_entry.entry_id}_ev1_{key}"
+        )
+        assert entity_id
+        return entity_id
+
+    departure = dt_util.now() + timedelta(hours=8)
+    mock_eos.set_config_value.reset_mock()
     await hass.services.async_call(
-        "number", "set_value", {ATTR_ENTITY_ID: target, "value": 80}, blocking=True
+        "number",
+        "set_value",
+        {ATTR_ENTITY_ID: entity("number", "one_off_soc"), "value": 80},
+        blocking=True,
     )
     await hass.services.async_call(
-        "time", "set_value", {ATTR_ENTITY_ID: departure, "time": "07:30:00"}, blocking=True
+        "datetime",
+        "set_value",
+        {ATTR_ENTITY_ID: entity("datetime", "one_off_departure"), "datetime": departure},
+        blocking=True,
+    )
+    await hass.services.async_call(
+        "switch", "turn_on", {ATTR_ENTITY_ID: entity("switch", "one_off")}, blocking=True
     )
     await hass.async_block_till_done()
 
@@ -316,13 +351,18 @@ async def test_target_change_writes_config_and_plans_vehicle(
     deadline = dt_util.parse_datetime(
         written["devices/electric_vehicles/ev1/min_soc_deadline_datetime"]
     )
-    assert deadline is not None
-    assert deadline.time() == time(7, 30)
-    assert deadline.utcoffset() == dt_util.now().utcoffset()
-    assert timedelta(0) < deadline - dt_util.now() <= timedelta(days=1)
+    assert deadline == departure.replace(microsecond=0)
     assert last_request(mock_eos)["changed_devices"] == ["ev1"]
-    state = hass.states.get(target)
-    assert state is not None and float(state.state) == 80
+    next_target = hass.states.get(entity("sensor", "next_target"))
+    assert next_target is not None
+    assert next_target.attributes["state_of_charge"] == 80
+
+    freezer.tick(timedelta(hours=9))
+    await config_entry.runtime_data.runner.async_run("interval")
+    await hass.async_block_till_done()
+    assert hass.states.get(entity("switch", "one_off")).state == "off"  # type: ignore[union-attr]
+    written = {"/".join(c.args[0]): c.args[1] for c in mock_eos.set_config_value.call_args_list}
+    assert written["devices/electric_vehicles/ev1/min_soc_percentage"] == 0
 
 
 @pytest.mark.parametrize(

@@ -1,4 +1,4 @@
-"""Charge target and charge limit of vehicles."""
+"""Charge limit and one-off charge target of vehicles."""
 
 from __future__ import annotations
 
@@ -31,18 +31,18 @@ class EosTargetDescription(NumberEntityDescription):
 
 TARGETS: tuple[EosTargetDescription, ...] = (
     EosTargetDescription(
-        key="charge_target",
-        translation_key="charge_target",
-        attribute="charge_target",
-        default=0.0,
-        value_fn=lambda targets: targets.charge_target,
-    ),
-    EosTargetDescription(
         key="charge_limit",
         translation_key="charge_limit",
         attribute="charge_limit",
         default=100.0,
         value_fn=lambda targets: targets.charge_limit,
+    ),
+    EosTargetDescription(
+        key="one_off_soc",
+        translation_key="one_off_soc",
+        attribute="one_off_soc",
+        default=100.0,
+        value_fn=lambda targets: targets.one_off_soc,
     ),
 )
 

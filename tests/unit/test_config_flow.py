@@ -1,6 +1,8 @@
 # pyright: reportTypedDictNotRequiredAccess=false
 from __future__ import annotations
 
+from datetime import time
+
 import pytest
 from homeassistant.config_entries import SOURCE_USER, SubentryFlowResult
 from homeassistant.const import CONF_URL
@@ -9,6 +11,7 @@ from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.ha_eos.const import DOMAIN
+from custom_components.ha_eos.site import PlanEntry, build_site
 from eos_client import EosConnectionError, EosResponseError, EosUnsupportedVersionError
 from tests.common import URL, MockEos
 
@@ -152,7 +155,33 @@ async def test_reconfigure_vehicle(
     assert result["reason"] == "reconfigure_successful"
     await hass.async_block_till_done()
     updated = config_entry.subentries[subentry.subentry_id]
-    assert updated.data == {"device_id": "ev2", "capacity_wh": 77000, "max_charge_power_w": 11000}
+    assert updated.data == {
+        "device_id": "ev2",
+        "capacity_wh": 77000,
+        "max_charge_power_w": 11000,
+        "weekly_plan": {},
+    }
+
+
+async def test_weekly_plan_needs_time_and_target(
+    hass: HomeAssistant, mock_eos: MockEos, config_entry: MockConfigEntry
+) -> None:
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    subentry = next(s for s in config_entry.subentries.values() if s.unique_id == "ev2")
+    result = await config_entry.start_subentry_reconfigure_flow(hass, subentry.subentry_id)
+    car = {"capacity_wh": 77000, "max_charge_power_w": 11000}
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {**car, "weekly_plan": {"wed_time": "07:30:00"}}
+    )
+    assert result["errors"] == {"base": "plan_incomplete"}
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {**car, "weekly_plan": {"wed_time": "07:30:00", "wed_soc": 100}}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    vehicle = next(v for v in build_site(config_entry).vehicles if v.device_id == "ev2")
+    assert vehicle.weekly_plan == (PlanEntry(2, time(7, 30), 100),)
 
 
 async def test_add_wallbox(

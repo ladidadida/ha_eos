@@ -30,6 +30,8 @@ from .commands import (
 )
 from .coordinator import DeviceKind, EosCoordinator, EosData
 from .entity import EosDeviceEntity, EosEntity
+from .runner import ChargeTarget, EosRunner, next_target
+from .site import Vehicle
 
 PARALLEL_UPDATES = 0
 
@@ -294,6 +296,10 @@ async def async_setup_entry(
         )
     for vehicle in site.vehicles:
         async_add_entities(
+            [EosNextTargetSensor(coordinator, entry.runtime_data.runner, vehicle)],
+            config_subentry_id=vehicle.subentry_id,
+        )
+        async_add_entities(
             (
                 EosCommandSensor(
                     coordinator,
@@ -354,6 +360,46 @@ class EosRunSensor(EosEntity, SensorEntity):
             "success": None if result is None else result.error is None,
             "error": result.error if result else None,
             "reason": result.reason if result else None,
+        }
+
+
+class EosNextTargetSensor(EosDeviceEntity, SensorEntity):
+    """Deadline of the charge target passed to EOS; the target SoC is an attribute."""
+
+    _attr_translation_key = "next_target"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(self, coordinator: EosCoordinator, runner: EosRunner, vehicle: Vehicle) -> None:
+        super().__init__(
+            coordinator, vehicle.device_id, vehicle.name, DeviceKind.VEHICLE, "next_target"
+        )
+        self._runner = runner
+        self._vehicle = vehicle
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(self._runner.async_add_listener(self.async_write_ha_state))
+
+    def _target(self) -> ChargeTarget | None:
+        targets = self._runner.targets[self.device_id]
+        return next_target(self._vehicle, targets, dt_util.now())
+
+    @property
+    def native_value(self) -> datetime | None:
+        target = self._target()
+        return target.at if target else None
+
+    @property
+    def extra_state_attributes(self) -> Mapping[str, Any]:
+        target = self._target()
+        limit = self._runner.targets[self.device_id].charge_limit
+        return {
+            "state_of_charge": min(target.soc, limit) if target else None,
+            "one_off": target.one_off if target else None,
         }
 
 

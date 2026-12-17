@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
-from datetime import datetime, time, timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.const import (
@@ -42,11 +42,19 @@ ENERGY_UNITS = {
 
 @dataclass(slots=True)
 class VehicleTargets:
-    """User targets of a vehicle; departure is a daily time of day."""
+    """Charge limit and one-off target of a vehicle, set through its entities."""
 
-    charge_target: float = 0.0
     charge_limit: float = 100.0
-    departure: time | None = None
+    one_off_soc: float = 100.0
+    one_off_at: datetime | None = None
+    one_off_active: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class ChargeTarget:
+    at: datetime
+    soc: float
+    one_off: bool
 
 
 def slot_start(at: datetime, interval: timedelta) -> datetime:
@@ -60,21 +68,30 @@ def next_run_time(now: datetime, interval: timedelta) -> datetime:
     return slot_start(now - RUN_DELAY, interval) + interval + RUN_DELAY
 
 
-def next_departure(departure: time | None, now: datetime) -> datetime | None:
-    if departure is None:
-        return None
-    at = datetime.combine(now.date(), departure, tzinfo=now.tzinfo)
-    return at if at > now else at + timedelta(days=1)
+def next_target(vehicle: Vehicle, targets: VehicleTargets, now: datetime) -> ChargeTarget | None:
+    """The earliest upcoming target of the weekly plan and the one-off target."""
+    candidates: list[ChargeTarget] = []
+    if targets.one_off_active and targets.one_off_at is not None and targets.one_off_at > now:
+        candidates.append(ChargeTarget(targets.one_off_at, targets.one_off_soc, True))
+    for entry in vehicle.weekly_plan:
+        day = now.date() + timedelta(days=(entry.weekday - now.weekday()) % 7)
+        at = datetime.combine(day, entry.departure, tzinfo=now.tzinfo)
+        if at <= now:
+            at = datetime.combine(day + timedelta(days=7), entry.departure, tzinfo=now.tzinfo)
+        candidates.append(ChargeTarget(at, entry.soc, False))
+    return min(candidates, key=lambda t: (t.at, not t.one_off), default=None)
 
 
-def target_config(targets: VehicleTargets, now: datetime) -> dict[str, Any]:
+def target_config(vehicle: Vehicle, targets: VehicleTargets, now: datetime) -> dict[str, Any]:
     """EOS settings of a vehicle's targets; the target never exceeds the limit."""
     limit = round(targets.charge_limit)
-    deadline = next_departure(targets.departure, now)
+    target = next_target(vehicle, targets, now)
+    price = vehicle.cheap_price_ct_kwh
     return {
-        "min_soc_percentage": min(round(targets.charge_target), limit),
         "max_soc_percentage": limit,
-        "min_soc_deadline_datetime": deadline.isoformat() if deadline else None,
+        "min_soc_percentage": min(round(target.soc), limit) if target else 0,
+        "min_soc_deadline_datetime": target.at.isoformat() if target else None,
+        "soc_value_steps": [[limit, price / 100]] if price and limit > 0 else None,
     }
 
 
@@ -257,10 +274,20 @@ class EosRunner:
                 await self.client.put_measurement_value(key, value, at)
 
     async def async_push_targets(self, now: datetime) -> None:
-        for vehicle_id, targets in self.targets.items():
-            config = target_config(targets, now)
+        """EOS rejects a target above the limit: a lowered limit is written last."""
+        for vehicle in self.site.vehicles:
+            vehicle_id = vehicle.device_id
+            targets = self.targets[vehicle_id]
+            if targets.one_off_active and (targets.one_off_at is None or targets.one_off_at <= now):
+                targets.one_off_active = False
+                self._notify()
+            config = target_config(vehicle, targets, now)
             written = self._written_targets.setdefault(vehicle_id, {})
-            for key, value in config.items():
+            keys = list(config)
+            if config["max_soc_percentage"] < written.get("max_soc_percentage", 0):
+                keys.append(keys.pop(0))
+            for key in keys:
+                value = config[key]
                 if key in written and written[key] == value:
                     continue
                 path = ["devices", "electric_vehicles", vehicle_id, key]
@@ -273,6 +300,7 @@ class EosRunner:
         targets = self.targets[vehicle_id]
         for key, value in changes.items():
             setattr(targets, key, value)
+        self._notify()
         self.hass.async_create_task(self.async_run("target", [vehicle_id]))
 
     def _notify(self) -> None:

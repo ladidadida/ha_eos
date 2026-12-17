@@ -71,7 +71,7 @@ Errors come as RFC 7807 problem details (`title`, `detail`); unknown routes retu
 | Grid connection | `devices.grid_connection` | Import/export limits |
 | Inverter / PV | `devices.inverters.<id>` | Linked to a battery via `battery_id`; PV only without |
 | Battery | `devices.batteries.<id>` | Needs exactly one inverter |
-| Electric vehicle | `devices.electric_vehicles.<id>` | Charge target, departure time, availability |
+| Electric vehicle | `devices.electric_vehicles.<id>` | Next charge target and deadline, charge limit, value of energy above the target, availability |
 | Wallbox | `devices.electric_vehicles.<id>` of its vehicle | Rated power and charge levels of the vehicle |
 | Home appliance | `devices.home_appliances.<id>` | Later |
 | Heat pump | `devices.heat_sources.<id>` | Later |
@@ -137,12 +137,19 @@ Errors come as RFC 7807 problem details (`title`, `detail`); unknown routes retu
   inverter) are pushed as `PUT /v1/measurement/value` in kWh to measurement keys owned by the
   integration (`ha_eos-<meter>` ), which are registered in `measurement.*_emr_keys`.
 - An unavailable entity is skipped; EOS then reports e.g. `battery_soc_missing`.
-- User targets per vehicle are entities of the integration (restored on restart): `Charge target`
-  (%, 0 = none) as `min_soc_percentage`, `Charge limit` (%) as `max_soc_percentage` and
-  `Departure time` (daily time of day) as `min_soc_deadline_datetime`, the next occurrence of that
-  time; unset means the end of the horizon. The target never exceeds the limit. They are written
-  per path before each run when they changed; a change starts a run with the vehicle in
-  `changed_devices`. The run request itself has no target fields.
+- Vehicle targets. EOS takes one target per vehicle; the integration passes the earliest upcoming
+  of: the weekly plan (vehicle configuration, per weekday an optional departure time and target
+  SoC; a daily target is the same entry every day) and the one-off target (entities `One-off
+  departure`, `One-off charge target`, `One-off target` switch; on a tie the one-off target wins;
+  the switch turns off once its time has passed). It becomes `min_soc_percentage` and
+  `min_soc_deadline_datetime`; without one both are 0 and None. `Charge limit` (%) is
+  `max_soc_percentage`; the target never exceeds it. The optional cheap charging price X becomes
+  `soc_value_steps` `[[limit, X]]`: energy up to the limit is worth X per kWh, so EOS also charges
+  whenever that costs less. The `Next charge target` sensor shows the deadline and the SoC. The
+  settings are written per path before each run when they changed (a raised limit before the
+  target, a lowered one after it, as EOS rejects a target above the limit); a change of a target
+  entity starts a run with the vehicle in `changed_devices`. The run request has no target
+  fields. The retired `Charge target` number and `Departure time` entity are removed at setup.
 
 ## Plan execution
 
@@ -251,5 +258,5 @@ plan; batteries and vehicles get a planned state of charge.
   retries on every run). `calibration_enabled` follows whether an inverter has a PV production
   meter. An optional API key (and site ID) is written to the chosen Forecast.Solar, Solcast or
   pvnode provider. No planes: `pvforecast` stays as configured in EOS.
-- Status, current setpoints, plan, forecasts and user targets (charge target, departure time) as
+- Status, current setpoints, plan, forecasts and user targets (charge limit, one-off target, next target) as
   native HA entities with `unique_id`.

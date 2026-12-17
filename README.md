@@ -31,8 +31,12 @@ Everything EOS needs to plan is set in Home Assistant; nothing has to be configu
      are two inverters.
      Its wear cost per kWh keeps EOS from cycling it for small price differences, and a minimum
      mode duration keeps slow batteries from switching for single quarter hours.
-   - **Electric vehicle** and its **wallbox**. If the car reports its state of charge only now and
-     then (cloud data), see [Vehicle state of charge](#vehicle-state-of-charge).
+   - **Electric vehicle** and its **wallbox**. The vehicle's weekly plan says by when it needs
+     which state of charge, e.g. Wednesday 07:30 and Saturday 09:00 100 %; the optional cheap
+     charging price lets EOS charge beyond that whenever power is cheap. For a single trip set
+     the vehicle's one-off departure and charge target and turn on One-off target. If the car
+     reports its state of charge only now and then (cloud data), see
+     [Vehicle state of charge](#vehicle-state-of-charge).
 4. Nothing is controlled until a device's Control switch is turned on. Until then the Planned …
    sensors show what the integration would do. A wallbox needs a current or power setpoint; it is
    only written once Control is on.
