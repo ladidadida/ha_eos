@@ -8,10 +8,7 @@ from datetime import time
 from enum import StrEnum
 from typing import Any, Final
 
-from ..const import (
-    DOMAIN,
-    PHASE_VOLTAGE_V,
-)
+from ..const import DOMAIN, PHASE_VOLTAGE_V
 
 METER_GRID_IMPORT: Final = f"{DOMAIN}-grid-import-emr"
 METER_GRID_EXPORT: Final = f"{DOMAIN}-grid-export-emr"

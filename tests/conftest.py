@@ -9,13 +9,7 @@ from homeassistant.const import CONF_URL
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.ha_eos.const import DOMAIN
-from eos_client import (
-    EnergyManagementPlan,
-    EosClient,
-    Health,
-    NativeSolution,
-    OptimizationSolution,
-)
+from eos_client import EnergyManagementPlan, EosClient, Health, NativeSolution, OptimizationSolution
 from tests.common import OPTIONS, SUBENTRIES, URL, MockEos, load_fixture
 
 

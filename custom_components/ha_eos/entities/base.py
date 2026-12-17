@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from ..bridge.coordinator import DeviceKind, EosCoordinator
 from ..const import DOMAIN
+
+StateType = str | int | float | datetime | None
 
 DEVICE_MODELS = {
     DeviceKind.INVERTER: "Inverter",

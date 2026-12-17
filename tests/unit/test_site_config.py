@@ -7,15 +7,8 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.ha_eos.bridge.config import build_site
-from custom_components.ha_eos.domain.eos_config import (
-    eos_devices,
-    eos_meter_keys,
-)
-from custom_components.ha_eos.domain.site import (
-    METER_GRID_IMPORT,
-    Phases,
-    pv_meter_key,
-)
+from custom_components.ha_eos.domain.eos_config import eos_devices, eos_meter_keys
+from custom_components.ha_eos.domain.site import METER_GRID_IMPORT, Phases, pv_meter_key
 from tests.common import GRID_IMPORT, PV_INV1
 
 
