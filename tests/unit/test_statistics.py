@@ -9,26 +9,10 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.ha_eos.bridge.statistics import Counter
 from custom_components.ha_eos.const import DOMAIN
 from tests.common import GRID_IMPORT, NOW, MockEos
 
 PRICE_2245 = 0.13636838446058736
-
-
-def test_counter_closes_days() -> None:
-    counter = Counter()
-    counter.add(2, 0.30)
-    counter.add(2, 0.20)
-    assert counter.average_price_today == pytest.approx(0.25)
-    assert counter.savings_today(0.30) == pytest.approx(0.20)
-    assert counter.savings(0.30) == pytest.approx(0.20)
-    counter.close_day(0.30)
-    assert (counter.energy_kwh, counter.cost) == (0, 0)
-    assert counter.total_cost == pytest.approx(1.0)
-    assert counter.total_savings == pytest.approx(0.20)
-    assert counter.average_price == pytest.approx(0.25)
-    assert counter.savings(None) == pytest.approx(0.20)
 
 
 async def test_grid_import_is_priced_and_saved_per_day(

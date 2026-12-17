@@ -23,7 +23,7 @@ from eos_client import Instruction
 from .bridge.coordinator import DeviceKind, EosCoordinator, EosData
 from .bridge.runner import EosRunner
 from .bridge.runtime import EosConfigEntry
-from .bridge.statistics import GRID, Counter, EosStatistics
+from .bridge.statistics import GRID, EosStatistics
 from .domain.commands import (
     BatteryCommand,
     VehicleCommand,
@@ -32,6 +32,7 @@ from .domain.commands import (
     vehicle_command,
     wallbox_command,
 )
+from .domain.pricing import Counter
 from .domain.site import Vehicle
 from .domain.targets import ChargeTarget, next_target
 from .entities.base import EosDeviceEntity, EosEntity
