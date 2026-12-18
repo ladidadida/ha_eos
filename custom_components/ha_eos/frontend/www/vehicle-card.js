@@ -46,15 +46,14 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
       });
     const merged = charging.length ? `<ul>${charging.join("")}</ul>` : `<div class="muted">${t.noCharging}</div>`;
 
-    const admin = hass.user?.is_admin;
     if (this._draftFor !== v.id) this._draft = {};
     this._draftFor = v.id;
     const draft = this._draft;
     const plan = v.weekly_plan || {};
     const field = (key, saved) => esc(key in draft ? draft[key] : saved);
     const rows = WEEKDAYS.map((day, i) => `<tr><td>${t.days[i]}</td>
-      <td><input type="time" data-day="${day}" data-field="time" value="${field(`${day}_time`, (plan[`${day}_time`] || "").slice(0, 5))}" ${admin ? "" : "disabled"}></td>
-      <td>${rangeInput(`data-day="${day}" data-field="soc"`, `${day}_soc` in draft ? draft[`${day}_soc`] : plan[`${day}_soc`], { disabled: !admin })}</td></tr>`).join("");
+      <td><input type="time" data-day="${day}" data-field="time" value="${field(`${day}_time`, (plan[`${day}_time`] || "").slice(0, 5))}"></td>
+      <td>${rangeInput(`data-day="${day}" data-field="soc"`, `${day}_soc` in draft ? draft[`${day}_soc`] : plan[`${day}_soc`])}</td></tr>`).join("");
     const extra = (this._config.extra_entities || []).map((id) => this._extraRow(id)).join("");
 
     this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card>
@@ -75,10 +74,10 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
       </div>
       <div class="section"><h3>${t.weeklyPlan}</h3><div class="help">${t.weeklyHelp}</div>
         <table>${rows}</table>
-        <div class="row"><label>${t.cheapPrice}</label><span><input type="number" min="0" max="200" step="0.1" id="cheap" value="${field("cheap", v.cheap_price_ct_kwh ?? "")}" ${admin ? "" : "disabled"}> ct/kWh</span></div>
+        <div class="row"><label>${t.cheapPrice}</label><span><input type="number" min="0" max="200" step="0.1" id="cheap" value="${field("cheap", v.cheap_price_ct_kwh ?? "")}"> ct/kWh</span></div>
         <div class="help">${t.cheapHelp}</div>
-        <div class="row"><span class="${Object.keys(draft).length ? "error" : "sub"}" id="status">${!admin ? t.adminOnly : Object.keys(draft).length ? t.unsaved : ""}</span>
-          <button id="save" ${admin ? "" : "disabled"}>${t.save}</button></div>
+        <div class="row"><span class="${Object.keys(draft).length ? "error" : "sub"}" id="status">${Object.keys(draft).length ? t.unsaved : ""}</span>
+          <button id="save">${t.save}</button></div>
       </div></ha-card>`;
     this._bind(v, t);
   }

@@ -5,11 +5,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 import probatio
+from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.components.websocket_api import async_register_command
 from homeassistant.components.websocket_api.connection import ActiveConnection
-from homeassistant.components.websocket_api.decorators import require_admin, websocket_command
+from homeassistant.components.websocket_api.decorators import websocket_command
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
@@ -215,17 +217,27 @@ def ws_overview(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str
         ),
     }
 )
-@require_admin
 @callback
 def ws_update_vehicle(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Change a vehicle's weekly plan or cheap charging price; the entry reloads."""
+    """Change a vehicle's weekly plan or cheap charging price; the entry reloads.
+
+    Allowed to every user who may control the vehicle's one-off target.
+    """
     entry = _entry(hass, msg.get("entry_id"))
     vehicle = entry.runtime_data.site.vehicle(msg["vehicle"]) if entry else None
     if entry is None or vehicle is None:
         connection.send_error(msg["id"], "not_found", "Vehicle not found")
         return
+    one_off = er.async_get(hass).async_get_entity_id(
+        "switch", DOMAIN, f"{entry.entry_id}_{vehicle.device_id}_one_off"
+    )
+    user = connection.user
+    if not user.is_admin and (
+        one_off is None or not user.permissions.check_entity(one_off, POLICY_CONTROL)
+    ):
+        raise Unauthorized(entity_id=one_off, permission=POLICY_CONTROL)
     subentry = entry.subentries[vehicle.subentry_id]
     data = dict(subentry.data)
     if CONF_WEEKLY_PLAN in msg:

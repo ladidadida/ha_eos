@@ -144,8 +144,9 @@ The integration ships its own cards; no separate install is needed. Add them to 
   of charge, and a labelled bar per device with its planned modes. Hover or tap for all values of a
   quarter hour.
 - **Vehicle**: state of charge, next target and planned charging with its price; charge limit,
-  one-off target and weekly plan (administrators only) can be changed directly on the card. Charge
-  limit and one-off target apply at once; weekly plan and cheap price apply with "Save".
+  one-off target and weekly plan can be changed directly on the card by every user who may
+  control the vehicle's entities (not read-only users). Charge limit and one-off target apply
+  at once; weekly plan and cheap price apply with "Save".
   Percentages have a slider and a number field; extra `input_number` entities get the same.
 - **Statistics**: grid energy cost and savings per day or month, with totals for the period and
   per vehicle (see [Statistics](#statistics); needs the meters described there).

@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import MockConfigEntry, MockUser
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator, WebSocketGenerator
 
 from custom_components.ha_eos.bridge.config import build_site
@@ -85,7 +85,30 @@ async def test_update_vehicle(
     assert vehicle.weekly_plan
 
 
-async def test_update_needs_admin(
+async def test_regular_users_update_the_plan(
+    hass: HomeAssistant,
+    mock_eos: MockEos,
+    config_entry: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+    hass_admin_user: MockUser,
+) -> None:
+    await setup(hass, config_entry)
+    group = await hass.auth.async_get_group("system-users")
+    assert group
+    hass_admin_user.groups = [group]
+    hass_admin_user.invalidate_cache()
+    assert not hass_admin_user.is_admin
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id(
+        {"type": "ha_eos/vehicle/update", "vehicle": "ev1", "cheap_price_ct_kwh": 20}
+    )
+    assert (await client.receive_json())["success"]
+    await hass.async_block_till_done()
+    vehicle = next(v for v in build_site(config_entry).vehicles if v.device_id == "ev1")
+    assert vehicle.cheap_price_ct_kwh == 20
+
+
+async def test_read_only_users_cannot_update(
     hass: HomeAssistant,
     mock_eos: MockEos,
     config_entry: MockConfigEntry,

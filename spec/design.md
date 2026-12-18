@@ -293,6 +293,7 @@ plan; batteries and vehicles get a planned state of charge.
   `change`, period day or month) for the entities named in the overview's `statistics` block. They read
   the websocket command `ha_eos/overview` (plan slots with prices, PV, load, grid and SoC per
   storage; modes per device; vehicles with their entities, weekly plan and next target) every
-  minute and change settings through the entities' services; `ha_eos/vehicle/update`
-  (administrators only) writes the weekly plan and cheap charging price into the vehicle
-  subentry, which reloads the entry.
+  minute and change settings through the entities' services; `ha_eos/vehicle/update` writes the
+  weekly plan and cheap charging price into the vehicle subentry, which reloads the entry. It
+  needs the same right as the entities: control permission on the vehicle's one-off switch, so
+  regular users may use it and read-only users may not.
