@@ -68,6 +68,51 @@ template:
 When a vehicle is plugged in, the integration writes all setpoints of its wallbox again, so a
 wallbox that reset itself is corrected right away.
 
+### Batteries without "PV charging only"
+
+EOS assumes a battery charges from PV surplus unless it discharges or charges from the grid
+(`NON_EXPORT`, shown as "PV charging only"). Some batteries cannot do this: a sonnenBatterie in
+manual mode charges exactly its setpoint and exports the surplus. Let the integration write its
+grid charge power to a helper and set the battery's setpoint to whichever is larger, the helper or
+the PV surplus:
+
+```yaml
+input_number:
+  battery_grid_charge_eos:
+    name: Battery grid charge EOS
+    min: 0
+    max: 3400
+    step: 50
+    unit_of_measurement: W
+
+automation:
+  - alias: "Battery: charge PV surplus in manual mode"
+    mode: queued
+    max: 3
+    triggers:
+      - trigger: state
+        entity_id: [sensor.PRODUCTION, sensor.CONSUMPTION, input_number.battery_grid_charge_eos]
+      - trigger: state
+        entity_id: select.OPERATING_MODE
+        to: manual
+    conditions:
+      - condition: state
+        entity_id: select.OPERATING_MODE
+        state: manual
+    actions:
+      - variables:
+          target: >-
+            {% set grid = states('input_number.battery_grid_charge_eos') | float(0) %}
+            {% set surplus = states('sensor.PRODUCTION') | float(0)
+                           - states('sensor.CONSUMPTION') | float(0) %}
+            {{ ([[grid, surplus, 0] | max, 3400] | min / 100) | round(0, 'floor') | int * 100 }}
+      - condition: template
+        value_template: "{{ target != states('number.CHARGE_SETPOINT') | float(0) }}"
+      - action: number.set_value
+        target: { entity_id: number.CHARGE_SETPOINT }
+        data: { value: "{{ target }}" }
+```
+
 The integration takes over the device configuration in EOS. Keep the EOS Home Assistant adapter
 switched off.
 
