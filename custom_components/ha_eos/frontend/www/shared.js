@@ -152,7 +152,8 @@ export class EosBridgeBase extends HTMLElement {
 
   _editing() {
     const active = this.shadowRoot.activeElement;
-    return active && ["INPUT", "BUTTON"].includes(active.tagName);
+    if (this._dragging) return true;
+    return active?.tagName === "INPUT" && !["range", "checkbox"].includes(active.type);
   }
 
   async _load() {

@@ -67,7 +67,7 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
       <div class="section">
         <div class="row"><label>${t.chargeLimit}</label>
           <input type="range" min="0" max="100" step="5" id="limit" value="${esc(limit?.state ?? 100)}">
-          <span>${esc(limit?.state ?? "–")} %</span></div>
+          <span id="limitvalue">${esc(num(parseFloat(limit?.state)))} %</span></div>
       </div>
       <div class="section"><h3>${t.oneOffTarget}</h3>
         <div class="row"><label>${t.active}</label><input type="checkbox" id="oneoff" ${oneOff?.state === "on" ? "checked" : ""}></div>
@@ -105,8 +105,17 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
     const root = this.shadowRoot;
     const call = (domain, service, data) => this._hass.callService(domain, service, data);
     const e = v.entities;
-    root.getElementById("limit")?.addEventListener("change", (ev) =>
-      call("number", "set_value", { entity_id: e.charge_limit, value: Number(ev.target.value) }));
+    const slider = root.getElementById("limit");
+    slider?.addEventListener("pointerdown", () => (this._dragging = true));
+    slider?.addEventListener("pointerup", () => (this._dragging = false));
+    slider?.addEventListener("pointercancel", () => (this._dragging = false));
+    slider?.addEventListener("input", (ev) => {
+      root.getElementById("limitvalue").textContent = `${ev.target.value} %`;
+    });
+    slider?.addEventListener("change", (ev) => {
+      this._dragging = false;
+      call("number", "set_value", { entity_id: e.charge_limit, value: Number(ev.target.value) });
+    });
     root.getElementById("oneoff")?.addEventListener("change", (ev) =>
       call("switch", ev.target.checked ? "turn_on" : "turn_off", { entity_id: e.one_off }));
     root.getElementById("oneoffat")?.addEventListener("change", (ev) => {
