@@ -314,12 +314,25 @@ export class EosBridgePlanCard extends EosBridgeBase {
       box.style.top = `${this._lay.price.top * scale}px`;
     };
     const hide = () => {
+      this._pointerX = undefined;
       box.style.display = "none";
       cross.setAttribute("visibility", "hidden");
     };
-    svg.addEventListener("mousemove", show);
+    svg.addEventListener("mousemove", (ev) => {
+      this._pointerX = ev.clientX;
+      show(ev);
+    });
     svg.addEventListener("touchstart", show, { passive: true });
     svg.addEventListener("touchmove", show, { passive: true });
     svg.addEventListener("mouseleave", hide);
+    this._hideTip = hide;
+    if (!this._hostBound) {
+      this._hostBound = true;
+      this.addEventListener("mouseleave", () => this._hideTip?.());
+      this.addEventListener("mousemove", (ev) => {
+        if (!ev.composedPath().some((el) => el.id === "chart")) this._hideTip?.();
+      });
+    }
+    if (this._pointerX !== undefined) show({ clientX: this._pointerX });
   }
 }
