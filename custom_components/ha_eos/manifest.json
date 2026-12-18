@@ -20,5 +20,5 @@
   "requirements": [
     "eos-client==0.2.4"
   ],
-  "version": "0.2.5b1"
+  "version": "0.2.5b2"
 }
