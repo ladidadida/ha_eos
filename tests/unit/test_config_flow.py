@@ -75,6 +75,50 @@ async def test_user_flow_already_configured(
     assert result["reason"] == "already_configured"
 
 
+async def test_reconfigure_changes_the_address(
+    hass: HomeAssistant, mock_eos: MockEos, config_entry: MockConfigEntry
+) -> None:
+    config_entry.add_to_hass(hass)
+    subentries = dict(config_entry.subentries)
+    result = await config_entry.start_reconfigure_flow(hass)
+    assert result["type"] is FlowResultType.FORM
+    assert _suggested_url(result) == URL
+
+    mock_eos.check_version.side_effect = EosConnectionError("down")
+    new_url = "http://ec9bffb2-eos:8503"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_URL: new_url + "/"}
+    )
+    assert result["errors"] == {"base": "cannot_connect"}
+
+    mock_eos.check_version.side_effect = None
+    with patch("custom_components.ha_eos.async_setup_entry", return_value=True) as setup:
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_URL: new_url}
+        )
+        await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    setup.assert_called_once()
+    assert config_entry.data == {CONF_URL: new_url}
+    assert config_entry.title == "EOS (ec9bffb2-eos)"
+    assert dict(config_entry.subentries) == subentries
+
+
+async def test_reconfigure_rejects_another_entrys_address(
+    hass: HomeAssistant, mock_eos: MockEos, config_entry: MockConfigEntry
+) -> None:
+    config_entry.add_to_hass(hass)
+    other = MockConfigEntry(domain=DOMAIN, data={CONF_URL: "http://other:8503"})
+    other.add_to_hass(hass)
+    result = await config_entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_URL: "http://other:8503"}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+
+
 async def _start_subentry(
     hass: HomeAssistant, entry: MockConfigEntry, kind: str
 ) -> SubentryFlowResult:

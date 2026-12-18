@@ -50,6 +50,7 @@
 - [ ] Vehicle preconditioning: release the wallbox for a configurable time before each departure
   of the weekly plan and the one-off target, so the car heats or cools from the grid instead of
   its battery; plan that energy as load, not as charge
+- [x] Change the EOS address after setup (reconfigure), e.g. to the app's internal host name
 - [ ] Relative cheap charging instead of a fixed price: charge beyond the targets when power is at
   least X % cheaper than the average price of the last days (from the statistics), so the setting
   survives seasons and tariff changes; with its own on/off switch

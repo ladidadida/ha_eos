@@ -81,26 +81,8 @@ class EosConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             url = normalize_url(user_input[CONF_URL])
             self._async_abort_entries_match({CONF_URL: url})
-            parsed = urlparse(url)
-            if parsed.scheme not in ("http", "https") or not parsed.hostname:
-                errors[CONF_URL] = "invalid_url"
-            else:
-                client = EosClient(async_get_clientsession(self.hass), url)
-                try:
-                    await client.check_version()
-                except EosUnsupportedVersionError:
-                    errors["base"] = "unsupported_version"
-                except EosConnectionError:
-                    errors["base"] = "cannot_connect"
-                except EosError:
-                    errors["base"] = "invalid_response"
-                except Exception:
-                    LOGGER.exception("Unexpected error while connecting to EOS")
-                    errors["base"] = "unknown"
-                else:
-                    return self.async_create_entry(
-                        title=f"EOS ({parsed.hostname})", data={CONF_URL: url}
-                    )
+            if not (errors := await self._async_validate(url)):
+                return self.async_create_entry(title=_title(url), data={CONF_URL: url})
 
         if user_input is None:
             user_input = {CONF_URL: await self._async_default_url()}
@@ -111,13 +93,63 @@ class EosConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders={"min_version": str(MIN_EOS_VERSION)},
         )
 
-    async def _async_default_url(self) -> str:
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            url = normalize_url(user_input[CONF_URL])
+            self._async_abort_entries_match({CONF_URL: url})
+            if not (errors := await self._async_validate(url)):
+                return self.async_update_reload_and_abort(
+                    entry, title=_title(url), data_updates={CONF_URL: url}
+                )
+        else:
+            user_input = {CONF_URL: entry.data[CONF_URL]}
+        app_url = await self._async_app_url()
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=self.add_suggested_values_to_schema(URL_SCHEMA, user_input),
+            errors=errors,
+            description_placeholders={
+                "min_version": str(MIN_EOS_VERSION),
+                "app_url": app_url or "–",
+            },
+        )
+
+    async def _async_validate(self, url: str) -> dict[str, str]:
+        parsed = urlparse(url)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            return {CONF_URL: "invalid_url"}
+        client = EosClient(async_get_clientsession(self.hass), url)
+        try:
+            await client.check_version()
+        except EosUnsupportedVersionError:
+            return {"base": "unsupported_version"}
+        except EosConnectionError:
+            return {"base": "cannot_connect"}
+        except EosError:
+            return {"base": "invalid_response"}
+        except Exception:
+            LOGGER.exception("Unexpected error while connecting to EOS")
+            return {"base": "unknown"}
+        return {}
+
+    async def _async_app_url(self) -> str | None:
         """The address of an installed EOS app if it answers like EOS."""
         if (url := await async_find_eos_app(self.hass)) is None:
-            return DEFAULT_URL
+            return None
         try:
             await EosClient(async_get_clientsession(self.hass), url).check_version()
         except EosError:
             LOGGER.debug("EOS app found at %s, but it does not answer", url)
-            return DEFAULT_URL
+            return None
         return url
+
+    async def _async_default_url(self) -> str:
+        return await self._async_app_url() or DEFAULT_URL
+
+
+def _title(url: str) -> str:
+    return f"EOS ({urlparse(url).hostname})"

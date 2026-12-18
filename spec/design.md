@@ -22,6 +22,8 @@ Multiple devices per category (batteries, vehicles, inverters, …) are a core r
 - Setup suggests the URL of a started EOS app (add-on slug ending in `eos` or `eos-lb`, port
   8503, host name from the slug) found through the Supervisor, if it answers like EOS; otherwise
   `http://localhost:8503`. The app does not announce itself, so there is no discovery flow.
+- The reconfigure flow changes only the URL (checked like at setup, same app suggestion shown);
+  subentries and options stay, the entry reloads.
 
 ## Architecture
 
