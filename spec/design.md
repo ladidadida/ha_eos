@@ -205,6 +205,10 @@ assume a fixed resolution.
   differs (numbers: by more than half a step), converted to the entity's power unit, rounded to its
   step and capped at its maximum. A value below the entity's minimum or an unavailable entity is
   skipped with a warning. Switching control off leaves the last values in place.
+- When a vehicle is plugged in (the wallbox's connected entity or the vehicle's plugged entity
+  turns on), the next execution writes all setpoints of its wallbox regardless of their state:
+  some wallboxes reset their settings on unplugging while a template entity still shows the old
+  state (go-e: force state back to `neutral`).
 - Within the first 2 minutes of an interval the executor writes nothing while the plan was
   generated before the interval started; the old plan's next slot may still be the one EOS is
   about to replace. Afterwards, or once a fresh plan arrives, it executes as usual.

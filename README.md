@@ -43,6 +43,31 @@ Everything EOS needs to plan is set in Home Assistant; nothing has to be configu
    sensors show what the integration would do. A wallbox needs a current or power setpoint; it is
    only written once Control is on.
 
+### Enable switches
+
+The integration reads an enable switch's state to decide whether to write it. A template switch
+must therefore be on whenever the device may run, not only in the state the switch sets. Example
+for a go-e charger, whose force state falls back to `neutral` (charging allowed) when the car is
+unplugged:
+
+```yaml
+template:
+  - switch:
+      - name: "Wallbox charging allowed"
+        state: "{{ not is_state('select.go_echarger_XXXXXX_frc', 'dont_charge') }}"
+        turn_on:
+          - action: select.select_option
+            target: { entity_id: select.go_echarger_XXXXXX_frc }
+            data: { option: charge }
+        turn_off:
+          - action: select.select_option
+            target: { entity_id: select.go_echarger_XXXXXX_frc }
+            data: { option: dont_charge }
+```
+
+When a vehicle is plugged in, the integration writes all setpoints of its wallbox again, so a
+wallbox that reset itself is corrected right away.
+
 The integration takes over the device configuration in EOS. Keep the EOS Home Assistant adapter
 switched off.
 

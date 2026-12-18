@@ -85,6 +85,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: EosConfigEntry) -> bool:
     runner.async_start()
     entry.async_on_unload(runner.async_stop)
     entry.async_on_unload(coordinator.async_add_listener(executor.async_schedule))
+    entry.async_on_unload(executor.async_start())
     entry.async_create_background_task(hass, runner.async_run("setup"), "ha_eos initial run")
     return True
 

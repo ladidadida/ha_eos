@@ -33,6 +33,7 @@ from tests.common import (
     BAT1_EXPORT,
     BAT1_GRID_CHARGE,
     BAT1_PV_CHARGE,
+    CONNECTED_WB1,
     NOW,
     WB1_CURRENT,
     WB1_ENABLE,
@@ -247,3 +248,22 @@ async def test_waits_for_the_plan_of_a_new_interval(
     freezer.move_to(at)
     await control(hass, config_entry, "bat1")
     assert not services.set_value
+
+
+async def test_plugging_in_rewrites_the_wallbox(
+    hass: HomeAssistant, services: Services, config_entry: MockConfigEntry
+) -> None:
+    hass.states.async_set(CONNECTED_WB1, "off")
+    hass.states.async_set(WB1_ENABLE, "on")
+    hass.states.async_set(WB1_CURRENT, "16", number("A", 16, low=6))
+    await control(hass, config_entry, "wb1")
+    assert not services.turn_on and not services.set_value
+
+    hass.states.async_set(CONNECTED_WB1, "on", {"friendly_name": "connected"})
+    await hass.async_block_till_done()
+    assert Services.entities(services.turn_on) == {WB1_ENABLE}
+    assert services.values() == {WB1_CURRENT: 16}
+
+    hass.states.async_set(CONNECTED_WB1, "on", {"friendly_name": "still connected"})
+    await hass.async_block_till_done()
+    assert len(services.turn_on) == 1

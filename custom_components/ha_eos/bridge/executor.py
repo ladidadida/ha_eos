@@ -18,9 +18,10 @@ from homeassistant.const import (
     STATE_UNKNOWN,
     UnitOfPower,
 )
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import PowerConverter
 
@@ -39,6 +40,7 @@ from ..domain.commands import (
 from ..domain.schedule import slot_start
 from ..domain.site import Battery, Site
 from .coordinator import EosCoordinator
+from .states import plug_entities
 
 ISSUE_FALLBACK = "fallback_active"
 FRESH_PLAN_WAIT = timedelta(minutes=2)
@@ -64,8 +66,33 @@ class EosExecutor:
         self.fallback_names: set[str] = set()
         self.without_plan: set[str] = set()
         self._held: dict[str, tuple[str | None, BatteryCommand]] = {}
+        self._rewrite: set[str] = set()
         self._lock = asyncio.Lock()
         self._listeners: list[CALLBACK_TYPE] = []
+
+    @callback
+    def async_start(self) -> CALLBACK_TYPE:
+        """Rewrite a wallbox's setpoints when a vehicle is plugged in.
+
+        Some wallboxes reset their settings when a vehicle is unplugged while their entities
+        keep showing the old state.
+        """
+        wallbox_of: dict[str, str] = {}
+        for wallbox in self.site.wallboxes:
+            if (vehicle := self.site.vehicle(wallbox.vehicle_id)) is not None:
+                for entity_id in plug_entities(self.site, vehicle):
+                    wallbox_of[entity_id] = wallbox.device_id
+        if not wallbox_of:
+            return lambda: None
+
+        @callback
+        def plugged(event: Event[EventStateChangedData]) -> None:
+            old, new = event.data["old_state"], event.data["new_state"]
+            if new is not None and new.state == STATE_ON and (old is None or old.state != STATE_ON):
+                self._rewrite.add(wallbox_of[event.data["entity_id"]])
+                self.async_schedule()
+
+        return async_track_state_change_event(self.hass, list(wallbox_of), plugged)
 
     @callback
     def async_add_listener(self, listener: CALLBACK_TYPE) -> CALLBACK_TYPE:
@@ -138,12 +165,14 @@ class EosExecutor:
             for device_id, name, targets, falls_back in self.commands(dt_util.now()):
                 if falls_back:
                     without_plan.add(name)
+                rewrite = device_id in self._rewrite
+                self._rewrite.discard(device_id)
                 if device_id not in self.controlled:
                     continue
                 if falls_back:
                     fallback[device_id] = name
                 for target in targets:
-                    await self._async_apply(target)
+                    await self._async_apply(target, rewrite)
             changed = without_plan != self.without_plan
             self.without_plan = without_plan
             if not self._update_fallback(fallback) and changed:
@@ -174,7 +203,8 @@ class EosExecutor:
         self._notify()
         return True
 
-    async def _async_apply(self, target: Target) -> None:
+    async def _async_apply(self, target: Target, rewrite: bool = False) -> None:
+        """Write a value that differs from the entity's state; with ``rewrite`` in any case."""
         state = self.hass.states.get(target.entity_id)
         if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
             LOGGER.warning("Cannot control %s: it is unavailable", target.entity_id)
@@ -182,7 +212,7 @@ class EosExecutor:
         domain = target.entity_id.split(".", 1)[0]
         try:
             if isinstance(target.value, bool):
-                if (state.state == STATE_ON) != target.value:
+                if rewrite or (state.state == STATE_ON) != target.value:
                     service = SERVICE_TURN_ON if target.value else SERVICE_TURN_OFF
                     await self.hass.services.async_call(
                         domain, service, {ATTR_ENTITY_ID: target.entity_id}, blocking=True
@@ -196,7 +226,7 @@ class EosExecutor:
             except ValueError:
                 current = math.nan
             step = float(state.attributes.get("step") or 0)
-            if abs(current - value) <= max(step / 2, 1e-6):
+            if not rewrite and abs(current - value) <= max(step / 2, 1e-6):
                 return
             await self.hass.services.async_call(
                 domain,

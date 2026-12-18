@@ -45,6 +45,11 @@
   run, failed runs report their cause and the log API filters work (all fixed in EOS v0.4.1)
 - [ ] Report to EOS: Forecast.Solar is asked again on every run after HTTP 429 (failures not
   cached, `Retry-After` ignored)
+- [x] Rewrite a wallbox's setpoints when a vehicle is plugged in (go-e resets its force state on
+  unplugging)
+- [ ] Vehicle preconditioning: release the wallbox for a configurable time before each departure
+  of the weekly plan and the one-off target, so the car heats or cools from the grid instead of
+  its battery; plan that energy as load, not as charge
 
 ## Phase 5 – Vehicle charge plans
 
@@ -86,3 +91,5 @@ Everything adjustable stays an entity, so standard cards and automations keep wo
 - Phase switching controlled by the integration
 - Parameters of further providers (time-of-use windows, VRM, …) from HA
 - Additional operating modes (instant charging, PV surplus only, manual override)
+- Library of known devices (e.g. go-e, sonnenBatterie) with ready-made actuator mappings and
+  their quirks, optional next to the generic entity mapping
