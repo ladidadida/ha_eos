@@ -15,6 +15,8 @@ from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
+from eos_client import NativeSolution
+
 from ..const import CONF_CHEAP_PRICE_CT_KWH, CONF_WEEKLY_PLAN, DOMAIN, WEEKDAYS
 from ..domain.site import METER_GRID_IMPORT, Vehicle
 from ..domain.targets import next_target
@@ -161,6 +163,27 @@ def overview(hass: HomeAssistant, entry: EosConfigEntry) -> dict[str, Any]:
         ],
         "vehicles": [_vehicle(hass, entry, v) for v in site.vehicles],
         "statistics": _statistics(hass, entry),
+        "tail": _tail(data.native if data else None, [b.device_id for b in site.batteries]),
+    }
+
+
+def _tail(native: NativeSolution | None, batteries: list[str]) -> dict[str, Any] | None:
+    """EOS's forecast after the plan, all house batteries combined; None without one."""
+    if native is None or not native.tail:
+        return None
+    return {
+        "storage": batteries[0] if len(batteries) == 1 else None,
+        "slots": [
+            {
+                "start": s.start.isoformat(),
+                "price": s.price,
+                "pv_wh": s.pv_wh,
+                "load_wh": s.load_wh,
+                "soc": round(s.soc_percentage, 1),
+                "discharge_wh": s.discharge_wh,
+            }
+            for s in native.tail
+        ],
     }
 
 

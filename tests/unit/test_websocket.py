@@ -43,6 +43,8 @@ async def test_overview(
     assert result["wallboxes"][0]["vehicle"] == "ev1"
     assert result["statistics"]["grid_meter"] == GRID_IMPORT
     assert result["statistics"]["grid_cost"] == "sensor.eos_grid_energy_cost"
+    assert result["tail"]["storage"] is None
+    assert [s["discharge_wh"] for s in result["tail"]["slots"]] == [0.0, 224.0]
 
 
 async def test_update_vehicle(

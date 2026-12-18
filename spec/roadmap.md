@@ -83,6 +83,8 @@ Everything adjustable stays an entity, so standard cards and automations keep wo
   entities such as the user's own SoC helpers), plan (prices, PV, SoC and modes for the horizon)
 - [x] Statistics card (costs and savings per day and month)
 - [x] Dashboard template in the README
+- [x] Plan card: EOS's forecast after the plan (scrollable, faded) and what the battery keeps for
+  it
 - [x] Uniform inputs on the cards: percentages as slider plus number field, prices and times as
   fields
 - [ ] Sidebar panel as a native web component (`panel_custom`, no iframe) built from these cards;

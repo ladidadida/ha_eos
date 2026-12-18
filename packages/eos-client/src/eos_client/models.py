@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from .exceptions import EosResponseError
@@ -277,6 +277,62 @@ class PlanningWarning:
 
 
 @dataclass(frozen=True, slots=True)
+class TailSlot:
+    """One slot of the forecast after the control horizon, for all house batteries combined.
+
+    Diagnostic only: EOS never sends controls for it.
+    """
+
+    start: datetime
+    price: float
+    pv_wh: float
+    load_wh: float
+    soc_percentage: float
+    charge_wh: float
+    discharge_wh: float
+
+
+def _parse_tail(data: dict[str, Any]) -> tuple[TailSlot, ...]:
+    report = data.get("terminal_value")
+    start = _parse_datetime(data.get("start_datetime"))
+    if not isinstance(report, dict) or start is None:
+        return ()
+    rows = report.get("tail_plan")
+    if not isinstance(rows, list):
+        return ()
+    slots = []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        values = {
+            key: _float_or_none(row.get(key))
+            for key in (
+                "hour_from_start",
+                "import_price_euro_per_kwh",
+                "pv_wh",
+                "load_wh",
+                "soc_end_percentage",
+                "battery_charge_wh",
+                "battery_discharge_wh",
+            )
+        }
+        if any(v is None for v in values.values()):
+            continue
+        slots.append(
+            TailSlot(
+                start=start + timedelta(hours=values["hour_from_start"] or 0.0),
+                price=values["import_price_euro_per_kwh"] or 0.0,
+                pv_wh=values["pv_wh"] or 0.0,
+                load_wh=values["load_wh"] or 0.0,
+                soc_percentage=values["soc_end_percentage"] or 0.0,
+                charge_wh=values["battery_charge_wh"] or 0.0,
+                discharge_wh=values["battery_discharge_wh"] or 0.0,
+            )
+        )
+    return tuple(slots)
+
+
+@dataclass(frozen=True, slots=True)
 class NativeSolution:
     """The subset of the OHMRAKEL42 native solution the integration uses."""
 
@@ -288,6 +344,7 @@ class NativeSolution:
     appliance_ids: tuple[str, ...]
     thermal_ids: tuple[str, ...]
     warnings: tuple[PlanningWarning, ...]
+    tail: tuple[TailSlot, ...] = ()
 
     @classmethod
     def from_json(cls, data: Any) -> NativeSolution:
@@ -310,4 +367,5 @@ class NativeSolution:
             warnings=tuple(PlanningWarning.from_json(w) for w in warnings)
             if isinstance(warnings, list)
             else (),
+            tail=_parse_tail(data),
         )

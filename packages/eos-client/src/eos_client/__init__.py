@@ -20,6 +20,7 @@ from .models import (
     OptimizationSolution,
     PlanningWarning,
     SolutionSlot,
+    TailSlot,
 )
 
 __all__ = [
@@ -35,6 +36,7 @@ __all__ = [
     "Health",
     "Instruction",
     "NativeSolution",
+    "TailSlot",
     "OptimizationSolution",
     "PlanningWarning",
     "SolutionSlot",

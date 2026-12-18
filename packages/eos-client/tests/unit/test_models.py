@@ -155,6 +155,17 @@ def test_native_solution() -> None:
     assert native.plan_id is not None and native.plan_id.startswith("plan-")
     assert native.warnings[0].code == "vehicle_target_unreachable"
     assert native.warnings[0].devices == ("ev2",)
+    first, second = native.tail
+    assert first.start == datetime.fromisoformat("2026-12-13T20:30:00+01:00")
+    assert second.start - first.start == timedelta(minutes=15)
+    assert (second.price, second.load_wh, second.discharge_wh) == (0.405, 209.0, 224.0)
+    assert second.soc_percentage == 31.5
+
+
+def test_native_solution_without_tail() -> None:
+    data = load("native_solution")
+    data["terminal_value"] = None
+    assert NativeSolution.from_json(data).tail == ()
 
 
 def test_naive_datetime_is_rejected() -> None:
