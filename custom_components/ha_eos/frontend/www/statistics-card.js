@@ -1,7 +1,7 @@
 // Grid energy cost, savings and charging per day or month.
 
 const version = new URL(import.meta.url).search;
-const { EosBridgeBase, STYLE, text, zone, esc, num } = await import(`./shared.js${version}`);
+const { EosBridgeBase, STYLE, text, zone, esc, num, niceTicks } = await import(`./shared.js${version}`);
 
 export class EosBridgeStatisticsCard extends EosBridgeBase {
   static getStubConfig() {
@@ -93,27 +93,31 @@ export class EosBridgeStatisticsCard extends EosBridgeBase {
     if (!keys.length) return `<div class="muted">${t.noData}</div>`;
     const sum = (m) => [...m.values()].reduce((a, b) => a + b, 0);
 
-    const W = 600, H = 170, L = 40, B = 18, T = 8;
+    const W = this._width();
+    this._drawnWidth = W;
+    const H = Math.round(Math.min(240, Math.max(150, W * 0.3))), L = 40, B = 20, T = 10;
     const values = keys.flatMap((k) => [cost.get(k) ?? 0, savings.get(k) ?? 0]);
-    const max = Math.max(0.01, ...values), min = Math.min(0, ...values);
+    const ticks = niceTicks(Math.max(0.01, ...values), 3);
+    const max = ticks[ticks.length - 1], min = Math.min(0, ...values);
     const y = (v) => T + (max - v) / (max - min) * (H - T - B);
-    const slot = (W - L) / keys.length, bar = Math.min(18, slot * 0.38);
+    const slot = (W - L) / keys.length, bar = Math.max(2, Math.min(20, slot * 0.36));
+    const every = Math.ceil(keys.length / Math.max(1, Math.floor((W - L) / 44)));
     const bars = keys.map((k, i) => {
       const x0 = L + i * slot + slot / 2;
       const c = cost.get(k) ?? 0, s = savings.get(k) ?? 0;
       const e = energy.get(k);
       const tip = `${this._label(k)}: ${t.gridCost} ${num(c, 2)} ${currency}, ${t.savings} ${num(s, 2)} ${currency}` +
         (e ? `, ${num(e, 1)} kWh, ${num(c / e * 100, 1)} ct/kWh` : "");
-      const label = keys.length <= 16 || i % 2 === 0
-        ? `<text x="${x0}" y="${H - 4}" font-size="10" text-anchor="middle" fill="var(--secondary-text-color)">${esc(this._label(k))}</text>` : "";
+      const label = i % every === 0
+        ? `<text x="${x0}" y="${H - 5}" font-size="11" text-anchor="middle" fill="var(--secondary-text-color)">${esc(this._label(k))}</text>` : "";
       return `<g><title>${esc(tip)}</title>
-        <rect x="${x0 - bar - 1}" y="${y(Math.max(c, 0))}" width="${bar}" height="${Math.abs(y(c) - y(0))}" fill="#4c8bf5"/>
-        <rect x="${x0 + 1}" y="${y(Math.max(s, 0))}" width="${bar}" height="${Math.abs(y(s) - y(0))}" fill="${s >= 0 ? "#2e9d5b" : "#db4437"}"/>
+        <rect x="${x0 - slot / 2}" y="${T}" width="${slot}" height="${H - T - B}" fill="transparent"/>
+        <rect x="${x0 - bar - 1}" y="${y(Math.max(c, 0))}" width="${bar}" height="${Math.abs(y(c) - y(0))}" rx="2" fill="#257de0"/>
+        <rect x="${x0 + 1}" y="${y(Math.max(s, 0))}" width="${bar}" height="${Math.abs(y(s) - y(0))}" rx="2" fill="${s >= 0 ? "#008a17" : "#ec4647"}"/>
         ${label}</g>`;
     }).join("");
-    const axis = `<line x1="${L}" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="var(--divider-color)"/>
-      <text x="${L - 4}" y="${y(max) + 8}" font-size="10" text-anchor="end" fill="var(--secondary-text-color)">${num(max, 2)}</text>
-      ${min < 0 ? `<text x="${L - 4}" y="${y(min)}" font-size="10" text-anchor="end" fill="var(--secondary-text-color)">${num(min, 2)}</text>` : ""}`;
+    const axis = ticks.map((v) => `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--divider-color)"/>
+      <text x="${L - 6}" y="${y(v) + 4}" font-size="11" text-anchor="end" fill="var(--secondary-text-color)">${num(v, max < 2 ? 1 : 0)}</text>`).join("");
 
     const totalEnergy = sum(energy), totalCost = sum(cost);
     const rows = [
@@ -131,8 +135,8 @@ export class EosBridgeStatisticsCard extends EosBridgeBase {
         <div class="row"><span>${t.avgPrice}</span><span>${e > 0 ? `${num(c / e * 100, 1)} ct/kWh` : "–"}</span></div>
         <div class="row"><span>${t.chargingSavings}</span><span>${num(sum(this._series(v.charging_savings)), 2)} ${currency}</span></div></div>`;
     }).join("");
-    return `<svg viewBox="0 0 ${W} ${H}">${axis}${bars}</svg>
-      <div class="legend"><span style="--c:#4c8bf5">${t.gridCost}</span><span style="--c:#2e9d5b">${t.savings}</span></div>
+    return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${axis}${bars}</svg>
+      <div class="legend"><span style="--c:#257de0">${t.gridCost} (${currency})</span><span style="--c:#008a17">${t.savings} (${currency})</span></div>
       <div class="section"><h3>${t.total}</h3>${rows.map(([a, b]) => `<div class="row"><span>${a}</span><span>${b}</span></div>`).join("")}</div>
       ${vehicles}`;
   }

@@ -3,17 +3,7 @@
 const { TEXT } = await import(`./i18n.js${new URL(import.meta.url).search}`);
 
 export const REFRESH_MS = 60_000;
-export const CHART_LEFT = 64;
 export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
-export const MODE_COLORS = {
-  SELF_CONSUMPTION: "#4c8bf5",
-  NON_EXPORT: "#9e9e9e",
-  FORCED_CHARGE: "#2e9d5b",
-  GRID_SUPPORT_EXPORT: "#e07b39",
-  GRID_SUPPORT_IMPORT: "#2e9d5b",
-  IDLE: "transparent",
-};
-export const SERIES_COLORS = ["#8e44ad", "#16a085", "#c0392b", "#2c3e50"];
 
 export const STYLE = `
   :host { display: block; }
@@ -100,6 +90,16 @@ export function stateOf(hass, entityId) {
   return entityId ? hass.states[entityId] : undefined;
 }
 
+export function niceTicks(max, count) {
+  const raw = max / count;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((f) => f * mag).find((s) => s >= raw);
+  const ticks = [];
+  for (let v = 0; v <= max + 1e-9; v += step) ticks.push(Number(v.toFixed(6)));
+  if (ticks[ticks.length - 1] < max) ticks.push(Number((ticks[ticks.length - 1] + step).toFixed(6)));
+  return ticks;
+}
+
 export function slotHours(slots) {
   if (slots.length < 2) return 0.25;
   return (Date.parse(slots[1].start) - Date.parse(slots[0].start)) / 3_600_000;
@@ -135,10 +135,19 @@ export class EosBridgeBase extends HTMLElement {
 
   connectedCallback() {
     this._timer = setInterval(() => this._load(), REFRESH_MS);
+    this._resize = new ResizeObserver(() => {
+      if (this._drawnWidth && this._width() !== this._drawnWidth && !this._editing()) this._render();
+    });
+    this._resize.observe(this);
   }
 
   disconnectedCallback() {
     clearInterval(this._timer);
+    this._resize?.disconnect();
+  }
+
+  _width() {
+    return Math.max(280, Math.round((this.getBoundingClientRect().width || 632) - 32));
   }
 
   _editing() {

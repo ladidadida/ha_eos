@@ -47,10 +47,14 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
     const merged = charging.length ? `<ul>${charging.join("")}</ul>` : `<div class="muted">${t.noCharging}</div>`;
 
     const admin = hass.user?.is_admin;
+    if (this._draftFor !== v.id) this._draft = {};
+    this._draftFor = v.id;
+    const draft = this._draft;
     const plan = v.weekly_plan || {};
+    const field = (key, saved) => esc(key in draft ? draft[key] : saved);
     const rows = WEEKDAYS.map((day, i) => `<tr><td>${t.days[i]}</td>
-      <td><input type="time" data-day="${day}" data-field="time" value="${esc((plan[`${day}_time`] || "").slice(0, 5))}" ${admin ? "" : "disabled"}></td>
-      <td><input type="number" min="0" max="100" step="1" data-day="${day}" data-field="soc" value="${esc(plan[`${day}_soc`] ?? "")}" ${admin ? "" : "disabled"}> %</td></tr>`).join("");
+      <td><input type="time" data-day="${day}" data-field="time" value="${field(`${day}_time`, (plan[`${day}_time`] || "").slice(0, 5))}" ${admin ? "" : "disabled"}></td>
+      <td><input type="number" min="0" max="100" step="1" data-day="${day}" data-field="soc" value="${field(`${day}_soc`, plan[`${day}_soc`] ?? "")}" ${admin ? "" : "disabled"}> %</td></tr>`).join("");
     const extra = (this._config.extra_entities || []).map((id) => this._extraRow(id)).join("");
 
     this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card>
@@ -72,9 +76,9 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
       </div>
       <div class="section"><h3>${t.weeklyPlan}</h3><div class="help">${t.weeklyHelp}</div>
         <table>${rows}</table>
-        <div class="row"><label>${t.cheapPrice}</label><span><input type="number" min="0" max="200" step="0.1" id="cheap" value="${esc(v.cheap_price_ct_kwh ?? "")}" ${admin ? "" : "disabled"}> ct/kWh</span></div>
+        <div class="row"><label>${t.cheapPrice}</label><span><input type="number" min="0" max="200" step="0.1" id="cheap" value="${field("cheap", v.cheap_price_ct_kwh ?? "")}" ${admin ? "" : "disabled"}> ct/kWh</span></div>
         <div class="help">${t.cheapHelp}</div>
-        <div class="row"><span class="sub" id="status">${admin ? "" : t.adminOnly}</span>
+        <div class="row"><span class="${Object.keys(draft).length ? "error" : "sub"}" id="status">${!admin ? t.adminOnly : Object.keys(draft).length ? t.unsaved : ""}</span>
           <button id="save" ${admin ? "" : "disabled"}>${t.save}</button></div>
       </div></ha-card>`;
     this._bind(v, t);
@@ -114,6 +118,13 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
       call(ev.target.dataset.extra.split(".")[0], "set_value", { entity_id: ev.target.dataset.extra, value: Number(ev.target.value) })));
     root.querySelectorAll("[data-toggle]").forEach((input) => input.addEventListener("change", (ev) =>
       call(ev.target.dataset.toggle.split(".")[0], ev.target.checked ? "turn_on" : "turn_off", { entity_id: ev.target.dataset.toggle })));
+    root.querySelectorAll("[data-day], #cheap").forEach((input) => input.addEventListener("input", (ev) => {
+      const key = ev.target.id === "cheap" ? "cheap" : `${ev.target.dataset.day}_${ev.target.dataset.field}`;
+      this._draft[key] = ev.target.value;
+      const status = root.getElementById("status");
+      status.className = "error";
+      status.textContent = t.unsaved;
+    }));
     root.getElementById("save")?.addEventListener("click", async () => {
       const plan = {};
       root.querySelectorAll("[data-day]").forEach((input) => {
@@ -126,6 +137,7 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
       if (this._data.entry_id) msg.entry_id = this._data.entry_id;
       try {
         await this._hass.callWS(msg);
+        this._draft = {};
         status.className = "sub";
         status.textContent = t.saved;
         setTimeout(() => this._load(), 3000);

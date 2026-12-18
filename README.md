@@ -90,10 +90,12 @@ The integration ships its own cards; no separate install is needed. Add them to 
   months: 12                     # optional
 ```
 
-- **Plan**: prices, PV forecast, consumption and planned states of charge for the coming hours,
-  with a bar per device showing its planned modes. Hover or tap for the values of a quarter hour.
+- **Plan**: stacked panels on one time axis for the coming hours: price (cheapest slot marked),
+  PV forecast and consumption, planned states of charge, and a labelled bar per device with its
+  planned modes. Hover or tap for all values of a quarter hour.
 - **Vehicle**: state of charge, next target and planned charging with its price; charge limit,
-  one-off target and weekly plan (administrators only) can be changed directly on the card.
+  one-off target and weekly plan (administrators only) can be changed directly on the card. Charge
+  limit and one-off target apply at once; weekly plan and cheap price apply with "Save".
 - **Statistics**: grid energy cost and savings per day or month, with totals for the period and
   per vehicle (see [Statistics](#statistics); needs the meters described there).
 
