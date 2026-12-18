@@ -7,6 +7,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      beta: ${{ steps.kind.outputs.beta }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -14,17 +16,25 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - name: Check manifest
         run: uv run --no-project python scripts/check_release.py "${GITHUB_REF_NAME}"
+      - name: Release or beta
+        id: kind
+        run: |
+          if [[ "${GITHUB_REF_NAME}" =~ b[0-9]+$ ]]; then echo "beta=true"; else echo "beta=false"; fi >> "$GITHUB_OUTPUT"
       - name: Build eos-client
+        if: steps.kind.outputs.beta == 'false'
         run: uv build --package eos-client --out-dir dist
       - name: Check package version
+        if: steps.kind.outputs.beta == 'false'
         run: ls dist | grep -q "eos_client-${GITHUB_REF_NAME#v}-py3-none-any.whl"
       - uses: actions/upload-artifact@v4
+        if: steps.kind.outputs.beta == 'false'
         with:
           name: dist
           path: dist/
 
   pypi:
     needs: build
+    if: needs.build.outputs.beta == 'false'
     runs-on: ubuntu-latest
     environment:
       name: pypi
@@ -39,7 +49,8 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@release/v1
 
   github:
-    needs: pypi
+    needs: [build, pypi]
+    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.pypi.result == 'success' || needs.build.outputs.beta == 'true') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -48,4 +59,7 @@ jobs:
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --generate-notes
+          BETA: ${{ needs.build.outputs.beta }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --generate-notes \
+            $([ "$BETA" = true ] && echo --prerelease)
