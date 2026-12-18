@@ -142,6 +142,7 @@ The integration ships its own cards; no separate install is needed. Add them to 
 - **Vehicle**: state of charge, next target and planned charging with its price; charge limit,
   one-off target and weekly plan (administrators only) can be changed directly on the card. Charge
   limit and one-off target apply at once; weekly plan and cheap price apply with "Save".
+  Percentages have a slider and a number field; extra `input_number` entities get the same.
 - **Statistics**: grid energy cost and savings per day or month, with totals for the period and
   per vehicle (see [Statistics](#statistics); needs the meters described there).
 

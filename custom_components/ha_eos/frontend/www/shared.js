@@ -25,8 +25,10 @@ export const STYLE = `
   input { font: inherit; color: var(--primary-text-color); background: transparent;
     border: 1px solid var(--divider-color); border-radius: 4px; padding: 4px 6px; }
   input[type=number] { width: 4.5em; }
-  input[type=range] { flex: 2; }
-  table { border-collapse: collapse; }
+  .range { display: flex; align-items: center; gap: 6px; flex: 2; justify-content: flex-end; }
+  .range input[type=range] { flex: 1; min-width: 60px; padding: 0; border: none; }
+  .range input[type=range].empty { opacity: 0.4; }
+  table { border-collapse: collapse; width: 100%; }
   td { padding: 2px 8px 2px 0; }
   td:first-child { width: 2.5em; }
   button { font: inherit; color: var(--text-primary-color, #fff);
@@ -111,6 +113,39 @@ export function segments(modes, end) {
     from: Date.parse(m.start),
     to: i + 1 < modes.length ? Date.parse(modes[i + 1].start) : end,
   }));
+}
+
+export function rangeInput(attrs, value, { min = 0, max = 100, step = 1, unit = "%", disabled = false } = {}) {
+  const empty = value === null || value === undefined || value === "" || Number.isNaN(Number(value));
+  const off = disabled ? "disabled" : "";
+  const limits = `min="${esc(min)}" max="${esc(max)}" step="${esc(step)}"`;
+  return `<span class="range"><input type="range" ${limits} class="${empty ? "empty" : ""}"
+    value="${esc(empty ? min : value)}" ${off}><input type="number" ${limits} ${attrs}
+    value="${esc(empty ? "" : value)}" ${off}> ${esc(unit)}</span>`;
+}
+
+export function bindRangeInputs(root, card) {
+  root.querySelectorAll(".range").forEach((pair) => {
+    const [range, box] = pair.querySelectorAll("input");
+    const done = () => (card._dragging = false);
+    const copy = (type) => {
+      box.value = range.value;
+      range.classList.remove("empty");
+      box.dispatchEvent(new Event(type, { bubbles: true }));
+    };
+    range.addEventListener("pointerdown", () => (card._dragging = true));
+    range.addEventListener("pointerup", done);
+    range.addEventListener("pointercancel", done);
+    range.addEventListener("input", () => copy("input"));
+    range.addEventListener("change", () => {
+      done();
+      copy("change");
+    });
+    box.addEventListener("input", () => {
+      range.classList.toggle("empty", box.value === "");
+      if (box.value !== "") range.value = box.value;
+    });
+  });
 }
 
 export class EosBridgeBase extends HTMLElement {

@@ -1,7 +1,7 @@
 // Charge targets, weekly plan and planned charging of a vehicle.
 
 const version = new URL(import.meta.url).search;
-const { EosBridgeBase, WEEKDAYS, STYLE, text, fmtTime, fmtDayTime, localInput, esc, num, stateOf, slotHours, segments } = await import(`./shared.js${version}`);
+const { EosBridgeBase, WEEKDAYS, STYLE, text, fmtTime, fmtDayTime, localInput, esc, num, stateOf, slotHours, segments, rangeInput, bindRangeInputs } = await import(`./shared.js${version}`);
 
 export class EosBridgeVehicleCard extends EosBridgeBase {
   static getStubConfig() {
@@ -54,7 +54,7 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
     const field = (key, saved) => esc(key in draft ? draft[key] : saved);
     const rows = WEEKDAYS.map((day, i) => `<tr><td>${t.days[i]}</td>
       <td><input type="time" data-day="${day}" data-field="time" value="${field(`${day}_time`, (plan[`${day}_time`] || "").slice(0, 5))}" ${admin ? "" : "disabled"}></td>
-      <td><input type="number" min="0" max="100" step="1" data-day="${day}" data-field="soc" value="${field(`${day}_soc`, plan[`${day}_soc`] ?? "")}" ${admin ? "" : "disabled"}> %</td></tr>`).join("");
+      <td>${rangeInput(`data-day="${day}" data-field="soc"`, `${day}_soc` in draft ? draft[`${day}_soc`] : plan[`${day}_soc`], { disabled: !admin })}</td></tr>`).join("");
     const extra = (this._config.extra_entities || []).map((id) => this._extraRow(id)).join("");
 
     this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card>
@@ -66,13 +66,12 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
       <div class="section"><h3>${t.charging}</h3>${merged}</div>
       <div class="section">
         <div class="row"><label>${t.chargeLimit}</label>
-          <input type="range" min="0" max="100" step="5" id="limit" value="${esc(limit?.state ?? 100)}">
-          <span id="limitvalue">${esc(num(parseFloat(limit?.state)))} %</span></div>
+          ${rangeInput(`id="limit"`, limit?.state)}</div>
       </div>
       <div class="section"><h3>${t.oneOffTarget}</h3>
         <div class="row"><label>${t.active}</label><input type="checkbox" id="oneoff" ${oneOff?.state === "on" ? "checked" : ""}></div>
         <div class="row"><label>${t.departure}</label><input type="datetime-local" id="oneoffat" value="${esc(localInput(hass, oneOffAt?.state && oneOffAt.state !== "unknown" ? oneOffAt.state : null))}"></div>
-        <div class="row"><label>${t.target}</label><span><input type="number" min="0" max="100" step="1" id="oneoffsoc" value="${esc(oneOffSoc?.state ?? "")}"> %</span></div>
+        <div class="row"><label>${t.target}</label>${rangeInput(`id="oneoffsoc"`, oneOffSoc?.state)}</div>
       </div>
       <div class="section"><h3>${t.weeklyPlan}</h3><div class="help">${t.weeklyHelp}</div>
         <table>${rows}</table>
@@ -91,9 +90,12 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
     const domain = id.split(".")[0];
     const unit = esc(s.attributes.unit_of_measurement || "");
     if (["input_number", "number"].includes(domain)) {
-      return `<div class="row"><label>${name}</label><span><input type="number" data-extra="${esc(id)}"
-        min="${esc(s.attributes.min ?? "")}" max="${esc(s.attributes.max ?? "")}" step="${esc(s.attributes.step ?? "any")}"
-        value="${esc(s.state)}"> ${unit}</span></div>`;
+      const { min, max, step } = s.attributes;
+      if (min === undefined || max === undefined) {
+        return `<div class="row"><label>${name}</label><span><input type="number" data-extra="${esc(id)}"
+          step="${esc(step ?? "any")}" value="${esc(s.state)}"> ${unit}</span></div>`;
+      }
+      return `<div class="row"><label>${name}</label>${rangeInput(`data-extra="${esc(id)}"`, s.state, { min, max, step: step ?? 1, unit: s.attributes.unit_of_measurement || "" })}</div>`;
     }
     if (["input_boolean", "switch"].includes(domain)) {
       return `<div class="row"><label>${name}</label><input type="checkbox" data-toggle="${esc(id)}" ${s.state === "on" ? "checked" : ""}></div>`;
@@ -105,17 +107,9 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
     const root = this.shadowRoot;
     const call = (domain, service, data) => this._hass.callService(domain, service, data);
     const e = v.entities;
-    const slider = root.getElementById("limit");
-    slider?.addEventListener("pointerdown", () => (this._dragging = true));
-    slider?.addEventListener("pointerup", () => (this._dragging = false));
-    slider?.addEventListener("pointercancel", () => (this._dragging = false));
-    slider?.addEventListener("input", (ev) => {
-      root.getElementById("limitvalue").textContent = `${ev.target.value} %`;
-    });
-    slider?.addEventListener("change", (ev) => {
-      this._dragging = false;
-      call("number", "set_value", { entity_id: e.charge_limit, value: Number(ev.target.value) });
-    });
+    bindRangeInputs(root, this);
+    root.getElementById("limit")?.addEventListener("change", (ev) =>
+      call("number", "set_value", { entity_id: e.charge_limit, value: Number(ev.target.value) }));
     root.getElementById("oneoff")?.addEventListener("change", (ev) =>
       call("switch", ev.target.checked ? "turn_on" : "turn_off", { entity_id: e.one_off }));
     root.getElementById("oneoffat")?.addEventListener("change", (ev) => {

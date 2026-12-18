@@ -50,6 +50,9 @@
 - [ ] Vehicle preconditioning: release the wallbox for a configurable time before each departure
   of the weekly plan and the one-off target, so the car heats or cools from the grid instead of
   its battery; plan that energy as load, not as charge
+- [ ] Relative cheap charging instead of a fixed price: charge beyond the targets when power is at
+  least X % cheaper than the average price of the last days (from the statistics), so the setting
+  survives seasons and tariff changes; with its own on/off switch
 
 ## Phase 5 – Vehicle charge plans
 
@@ -79,6 +82,8 @@ Everything adjustable stays an entity, so standard cards and automations keep wo
   entities such as the user's own SoC helpers), plan (prices, PV, SoC and modes for the horizon)
 - [x] Statistics card (costs and savings per day and month)
 - [x] Dashboard template in the README
+- [x] Uniform inputs on the cards: percentages as slider plus number field, prices and times as
+  fields
 - [ ] Sidebar panel as a native web component (`panel_custom`, no iframe) built from these cards;
   can be turned off in the options
 
