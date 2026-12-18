@@ -54,7 +54,7 @@ export const TEXT = {
     noData: "No statistics recorded yet.",
     modes: {
       SELF_CONSUMPTION: "Self-consumption",
-      NON_EXPORT: "Hold",
+      NON_EXPORT: "PV charging only",
       FORCED_CHARGE: "Grid charging",
       GRID_SUPPORT_EXPORT: "Export",
       GRID_SUPPORT_IMPORT: "Charging",
@@ -114,7 +114,7 @@ export const TEXT = {
     noData: "Noch keine Statistik aufgezeichnet.",
     modes: {
       SELF_CONSUMPTION: "Eigenverbrauch",
-      NON_EXPORT: "Halten",
+      NON_EXPORT: "Nur PV-Laden",
       FORCED_CHARGE: "Netzladen",
       GRID_SUPPORT_EXPORT: "Einspeisen",
       GRID_SUPPORT_IMPORT: "Laden",
