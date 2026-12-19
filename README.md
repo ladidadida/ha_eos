@@ -263,11 +263,11 @@ publishing, environment `pypi`) and then creates the GitHub release that HACS in
 2. Commit, tag `vX.Y.Z`, push the tag.
 
 Betas let you try a version in Home Assistant without publishing to PyPI. A tag `vX.Y.ZbN`
-creates a GitHub pre-release only; it keeps the last published client.
+creates a GitHub pre-release that carries its own `eos-client` wheel.
 
-1. Set `version` to `X.Y.ZbN` and keep `requirements` at the last released `eos-client==A.B.C`.
-   `scripts/check_release.py vX.Y.ZbN` checks that `eos-client` is unchanged since `vA.B.C` and
-   on PyPI; if the client changed, make a release instead.
+1. Set `version` to `X.Y.ZbN` and `requirements` to
+   `["eos-client @ https://github.com/ladidadida/ha_eos/releases/download/vX.Y.ZbN/eos_client-X.Y.ZbN-py3-none-any.whl"]`;
+   `scripts/check_release.py vX.Y.ZbN` checks both.
 2. Commit, tag `vX.Y.ZbN`, push the tag.
 3. To install it, enable the *Pre-release* switch of the EOS Bridge repository in HACS (an entity
    that is disabled by default); the update entity then offers the beta. Turn it off again to

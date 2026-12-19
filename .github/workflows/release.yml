@@ -21,13 +21,10 @@ jobs:
         run: |
           if [[ "${GITHUB_REF_NAME}" =~ b[0-9]+$ ]]; then echo "beta=true"; else echo "beta=false"; fi >> "$GITHUB_OUTPUT"
       - name: Build eos-client
-        if: steps.kind.outputs.beta == 'false'
         run: uv build --package eos-client --out-dir dist
       - name: Check package version
-        if: steps.kind.outputs.beta == 'false'
         run: ls dist | grep -q "eos_client-${GITHUB_REF_NAME#v}-py3-none-any.whl"
       - uses: actions/upload-artifact@v4
-        if: steps.kind.outputs.beta == 'false'
         with:
           name: dist
           path: dist/
@@ -56,10 +53,15 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        if: needs.build.outputs.beta == 'true'
+        with:
+          name: dist
+          path: dist/
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
           BETA: ${{ needs.build.outputs.beta }}
         run: |
           gh release create "${GITHUB_REF_NAME}" --title "${GITHUB_REF_NAME}" --generate-notes \
-            $([ "$BETA" = true ] && echo --prerelease)
+            $([ "$BETA" = true ] && echo --prerelease dist/*.whl)
