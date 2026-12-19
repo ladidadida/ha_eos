@@ -18,7 +18,7 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/ladidadida/ha_eos/issues",
   "requirements": [
-    "eos-client@https://github.com/ladidadida/ha_eos/releases/download/v0.2.5b5/eos_client-0.2.5b5-py3-none-any.whl"
+    "eos-client@https://github.com/ladidadida/ha_eos/releases/download/v0.2.5b6/eos_client-0.2.5b6-py3-none-any.whl"
   ],
-  "version": "0.2.5b5"
+  "version": "0.2.5b6"
 }
