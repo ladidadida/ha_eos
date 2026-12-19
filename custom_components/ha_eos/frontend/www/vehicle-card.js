@@ -82,6 +82,14 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
     this._bind(v, t);
   }
 
+  _watched() {
+    const v = this._vehicle();
+    if (!v) return [];
+    const e = v.entities;
+    return [v.soc_entity, v.plugged_entity, e.charge_limit, e.one_off, e.one_off_departure, e.one_off_soc,
+      ...(this._config.extra_entities || [])].filter(Boolean);
+  }
+
   _extraRow(id) {
     const s = stateOf(this._hass, id);
     if (!s) return `<div class="row"><label>${esc(id)}</label><span class="error">?</span></div>`;

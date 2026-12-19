@@ -164,8 +164,15 @@ export class EosBridgeBase extends HTMLElement {
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
+    const key = [hass.language, hass.locale, hass.config?.time_zone, ...this._watched().map((id) => hass.states[id])];
+    const changed = !this._key || key.length !== this._key.length || key.some((k, i) => k !== this._key[i]);
+    this._key = key;
     if (first || Date.now() - this._loaded > REFRESH_MS) this._load();
-    else if (!this._editing()) this._render();
+    else if (changed && !this._editing()) this._render();
+  }
+
+  _watched() {
+    return [];
   }
 
   connectedCallback() {
