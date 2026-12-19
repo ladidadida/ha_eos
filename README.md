@@ -225,23 +225,25 @@ uv run bam ci-checks   # lint, format check, typecheck, tests
 uv run bam format
 ```
 
-Component tests need a running EOS (`EOS_URL`, default `http://127.0.0.1:8503`):
+Component tests need a running EOS (`EOS_URL`, default `http://127.0.0.1:8503`).
+`scripts/eos-dev.sh` runs the official image `akkudoktor/eos` in Docker as an unprivileged user
+with a read-only file system, reachable on `127.0.0.1` only; `EOS_VERSION` picks the image tag.
 
 ```bash
-scripts/eos-dev.sh                                # EOS from ../EOS (EOS_SRC), data in .eos/
+scripts/eos-dev.sh                                # data in the Docker volume ha-eos-dev
 uv run python scripts/eos_demo_site.py --run      # 2 batteries, 2 EVs, offline forecasts
 uv run bam test-component
 ```
 
-The first optimization after an EOS update or with an empty `.eos/` compiles the optimizer with
-numba (about 40 s); the compiled code is cached in `.eos/cache/numba`, later runs take seconds.
+The first optimization after an EOS update or with an empty volume compiles the optimizer with
+numba (about 40 s); the compiled code is cached in the volume, later runs take seconds.
 The live integration test overwrites the devices configured in that EOS.
 
 A second test configures an EOS without prior configuration from Home Assistant alone and needs
 internet access (Open-Meteo, Energy-Charts):
 
 ```bash
-EOS_PORT=8504 EOS_DIR=$(mktemp -d) scripts/eos-dev.sh
+EOS_PORT=8504 EOS_FRESH=1 scripts/eos-dev.sh       # no prior data, removed on stop
 EOS_FRESH_URL=http://127.0.0.1:8504 uv run bam --invalidate-cache test-component
 ```
 

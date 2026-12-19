@@ -4,7 +4,7 @@
 
 - [x] Project from copier template, uv workspace with client + integration
 - [x] EOS reference: `main`
-- [x] Local EOS instance for testing (`scripts/eos-dev.sh`)
+- [x] Local EOS instance for testing (`scripts/eos-dev.sh`, Docker)
 - [x] EOS client: health, version check, read/write config
 
 ## Phase 1 – Read and observe

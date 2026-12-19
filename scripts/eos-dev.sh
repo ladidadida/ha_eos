@@ -1,11 +1,18 @@
 #!/usr/bin/env bash
-# Run EOS from a local checkout (EOS_SRC, default ../EOS) with data in .eos/.
+# Run EOS in Docker (akkudoktor/eos:EOS_VERSION), reachable on 127.0.0.1:EOS_PORT only.
+# Data lives in the volume EOS_VOLUME; EOS_FRESH=1 starts without prior data.
 set -euo pipefail
 
-root="$(cd "$(dirname "$0")/.." && pwd)"
-eos_src="${EOS_SRC:-$root/../EOS}"
-export EOS_DIR="${EOS_DIR:-$root/.eos}"
-mkdir -p "$EOS_DIR"
+version="${EOS_VERSION:-0.4.2}"
+port="${EOS_PORT:-8503}"
+name="ha-eos-dev-$port"
+data=(-v "${EOS_VOLUME:-ha-eos-dev}:/data")
+[[ "${EOS_FRESH:-0}" == 1 ]] && data=(-v /data)
 
-exec uv run --project "$eos_src" python -m akkudoktoreos.server.eos \
-  --host 127.0.0.1 --port "${EOS_PORT:-8503}" --startup_eosdash "${EOS_DASH:-false}" "$@"
+exec docker run --rm --name "$name" --read-only --tmpfs /tmp:mode=1777 \
+  --user eos --cap-drop ALL --security-opt no-new-privileges \
+  -p "127.0.0.1:$port:8503" "${data[@]}" \
+  -e TZ="${TZ:-$(timedatectl show -p Timezone --value 2>/dev/null || echo UTC)}" \
+  -e EOS_SERVER__HOST=0.0.0.0 -e EOS_SERVER__PORT=8503 \
+  -e EOS_SERVER__STARTUP_EOSDASH=false -e EOS_SERVER__MDNS_ENABLED=false \
+  "akkudoktor/eos:$version"
