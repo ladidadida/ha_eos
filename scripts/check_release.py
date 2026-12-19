@@ -26,7 +26,7 @@ def requirement(version: str, beta: bool) -> str:
     if not beta:
         return f"eos-client=={version}"
     wheel = f"eos_client-{version}-py3-none-any.whl"
-    return f"eos-client @ {REPO}/releases/download/v{version}/{wheel}"
+    return f"eos-client@{REPO}/releases/download/v{version}/{wheel}"
 
 
 def check(tag: str, manifest: dict | None = None) -> list[str]:

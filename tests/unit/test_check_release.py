@@ -13,7 +13,7 @@ check_release = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(check_release)
 
 WHEEL = (
-    "eos-client @ https://github.com/ladidadida/ha_eos/releases/download/v0.2.5b1/"
+    "eos-client@https://github.com/ladidadida/ha_eos/releases/download/v0.2.5b1/"
     "eos_client-0.2.5b1-py3-none-any.whl"
 )
 
