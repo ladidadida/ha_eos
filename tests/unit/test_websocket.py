@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -10,6 +11,8 @@ from custom_components.ha_eos.bridge.config import build_site
 from custom_components.ha_eos.domain.site import PlanEntry
 from custom_components.ha_eos.frontend import CARDS_DIR, CARDS_URL
 from tests.common import GRID_IMPORT, MockEos
+
+MANIFEST = CARDS_DIR.parents[1] / "manifest.json"
 
 
 async def setup(hass: HomeAssistant, config_entry: MockConfigEntry) -> None:
@@ -31,6 +34,7 @@ async def test_overview(
     assert response["success"], response
     result: dict[str, Any] = response["result"]
 
+    assert result["version"] == json.loads(MANIFEST.read_text())["version"]
     assert len(result["slots"]) == 16
     slot = result["slots"][0]
     assert {"start", "price", "pv_wh", "load_wh", "soc"} <= set(slot)

@@ -251,6 +251,13 @@ Component tests are not cached reliably by bam, as they depend on the running EO
 `scripts/eos_demo_site.py --fixtures packages/eos-client/tests/fixtures` refreshes the recorded
 EOS responses (trim `solution.json` afterwards).
 
+Before a beta with card changes, check that the cards stay calm on a real dashboard (headless
+Chrome, a long-lived access token):
+
+```bash
+HA_TOKEN=... uv run python scripts/probe_cards.py http://homeassistant:8123 /eos-bridge/0 --width 420
+```
+
 After changing `bam.yaml`: `uv run bam --ci-output .github/workflows/ci.yml`.
 
 ## Releasing

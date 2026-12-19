@@ -1,7 +1,7 @@
 // Charge targets, weekly plan and planned charging of a vehicle.
 
 const version = new URL(import.meta.url).search;
-const { EosBridgeBase, WEEKDAYS, STYLE, text, fmtTime, fmtDayTime, localInput, esc, num, stateOf, slotHours, segments, rangeInput, bindRangeInputs } = await import(`./shared.js${version}`);
+const { EosBridgeBase, outdated, setRange, WEEKDAYS, STYLE, text, fmtTime, fmtDayTime, localInput, esc, num, stateOf, slotHours, segments, rangeInput, bindRangeInputs } = await import(`./shared.js${version}`);
 
 export class EosBridgeVehicleCard extends EosBridgeBase {
   static getStubConfig() {
@@ -19,16 +19,9 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
     const v = this._vehicle();
     if (this._error || !v) {
       const msg = this._error ? `<div class="error">${esc(this._error)}</div>` : "";
-      this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card>${msg}</ha-card>`;
+      this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card>${outdated(this._data, t)}${msg}</ha-card>`;
       return;
     }
-    const e = v.entities;
-    const soc = stateOf(hass, v.soc_entity);
-    const plugged = stateOf(hass, v.plugged_entity);
-    const limit = stateOf(hass, e.charge_limit);
-    const oneOff = stateOf(hass, e.one_off);
-    const oneOffAt = stateOf(hass, e.one_off_departure);
-    const oneOffSoc = stateOf(hass, e.one_off_soc);
     const target = v.next_target
       ? `${fmtDayTime(hass, v.next_target.at)} → ${num(v.next_target.soc)} %${v.next_target.one_off ? ` (${t.oneOff})` : ""}`
       : t.noTarget;
@@ -56,21 +49,21 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
       <td>${rangeInput(`data-day="${day}" data-field="soc"`, `${day}_soc` in draft ? draft[`${day}_soc`] : plan[`${day}_soc`])}</td></tr>`).join("");
     const extra = (this._config.extra_entities || []).map((id) => this._extraRow(id)).join("");
 
-    this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card>
+    this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card>${outdated(this._data, t)}
       <div class="head"><div class="title">${esc(this._config.title || v.name)}</div>
-        <div class="sub">${plugged ? (plugged.state === "on" ? t.plugged : t.unplugged) : ""}</div></div>
-      <div class="row"><div><div class="big">${soc && !Number.isNaN(parseFloat(soc.state)) ? `${num(parseFloat(soc.state))} %` : "–"}</div><div class="sub">${t.soc}</div></div>
+        <div class="sub" id="plugged"></div></div>
+      <div class="row"><div><div class="big" id="soc">–</div><div class="sub">${t.soc}</div></div>
         <div style="text-align:right"><div>${esc(target)}</div><div class="sub">${t.nextTarget}</div></div></div>
       ${extra ? `<div class="section">${extra}</div>` : ""}
       <div class="section"><h3>${t.charging}</h3>${merged}</div>
       <div class="section">
         <div class="row"><label>${t.chargeLimit}</label>
-          ${rangeInput(`id="limit"`, limit?.state)}</div>
+          ${rangeInput(`id="limit"`)}</div>
       </div>
       <div class="section"><h3>${t.oneOffTarget}</h3>
-        <div class="row"><label>${t.active}</label><input type="checkbox" id="oneoff" ${oneOff?.state === "on" ? "checked" : ""}></div>
-        <div class="row"><label>${t.departure}</label><input type="datetime-local" id="oneoffat" value="${esc(localInput(hass, oneOffAt?.state && oneOffAt.state !== "unknown" ? oneOffAt.state : null))}"></div>
-        <div class="row"><label>${t.target}</label>${rangeInput(`id="oneoffsoc"`, oneOffSoc?.state)}</div>
+        <div class="row"><label>${t.active}</label><input type="checkbox" id="oneoff"></div>
+        <div class="row"><label>${t.departure}</label><input type="datetime-local" id="oneoffat"></div>
+        <div class="row"><label>${t.target}</label>${rangeInput(`id="oneoffsoc"`)}</div>
       </div>
       <div class="section"><h3>${t.weeklyPlan}</h3><div class="help">${t.weeklyHelp}</div>
         <table>${rows}</table>
@@ -80,6 +73,34 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
           <button id="save">${t.save}</button></div>
       </div></ha-card>`;
     this._bind(v, t);
+  }
+
+  _live() {
+    const v = this._vehicle();
+    if (this._error || !v) return;
+    const root = this.shadowRoot;
+    const hass = this._hass;
+    const t = text(hass);
+    const e = v.entities;
+    const state = (id) => stateOf(hass, id)?.state;
+    const plugged = state(v.plugged_entity);
+    root.getElementById("plugged").textContent = plugged === undefined ? "" : plugged === "on" ? t.plugged : t.unplugged;
+    const soc = parseFloat(state(v.soc_entity));
+    root.getElementById("soc").textContent = Number.isNaN(soc) ? "–" : `${num(soc)} %`;
+    setRange(root.getElementById("limit"), state(e.charge_limit), this);
+    setRange(root.getElementById("oneoffsoc"), state(e.one_off_soc), this);
+    root.getElementById("oneoff").checked = state(e.one_off) === "on";
+    const at = root.getElementById("oneoffat");
+    if (at !== root.activeElement) {
+      const value = state(e.one_off_departure);
+      at.value = localInput(hass, value && value !== "unknown" ? value : null);
+    }
+    root.querySelectorAll("[data-extra]").forEach((box) => setRange(box, state(box.dataset.extra), this));
+    root.querySelectorAll("[data-toggle]").forEach((box) => (box.checked = state(box.dataset.toggle) === "on"));
+    root.querySelectorAll("[data-text]").forEach((span) => {
+      const s = stateOf(hass, span.dataset.text);
+      span.textContent = s ? `${s.state} ${s.attributes.unit_of_measurement || ""}`.trim() : "";
+    });
   }
 
   _watched() {
@@ -100,14 +121,14 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
       const { min, max, step } = s.attributes;
       if (min === undefined || max === undefined) {
         return `<div class="row"><label>${name}</label><span><input type="number" data-extra="${esc(id)}"
-          step="${esc(step ?? "any")}" value="${esc(s.state)}"> ${unit}</span></div>`;
+          step="${esc(step ?? "any")}"> ${unit}</span></div>`;
       }
-      return `<div class="row"><label>${name}</label>${rangeInput(`data-extra="${esc(id)}"`, s.state, { min, max, step: step ?? 1, unit: s.attributes.unit_of_measurement || "" })}</div>`;
+      return `<div class="row"><label>${name}</label>${rangeInput(`data-extra="${esc(id)}"`, null, { min, max, step: step ?? 1, unit: s.attributes.unit_of_measurement || "" })}</div>`;
     }
     if (["input_boolean", "switch"].includes(domain)) {
-      return `<div class="row"><label>${name}</label><input type="checkbox" data-toggle="${esc(id)}" ${s.state === "on" ? "checked" : ""}></div>`;
+      return `<div class="row"><label>${name}</label><input type="checkbox" data-toggle="${esc(id)}"></div>`;
     }
-    return `<div class="row"><label>${name}</label><span>${esc(s.state)} ${unit}</span></div>`;
+    return `<div class="row"><label>${name}</label><span data-text="${esc(id)}"></span></div>`;
   }
 
   _bind(v, t) {

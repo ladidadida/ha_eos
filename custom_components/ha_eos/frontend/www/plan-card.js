@@ -1,7 +1,7 @@
 // Plan: a summary line, then price, power and states of charge on one time axis, then device modes.
 
 const version = new URL(import.meta.url).search;
-const { EosBridgeBase, STYLE, text, zone, fmtTime, fmtDayTime, esc, num, niceTicks, slotHours, segments } = await import(`./shared.js${version}`);
+const { EosBridgeBase, outdated, STYLE, text, zone, fmtTime, fmtDayTime, esc, num, niceTicks, slotHours, segments } = await import(`./shared.js${version}`);
 
 const PRICE = "#257de0";
 const PV = "#f2a600";
@@ -76,7 +76,7 @@ export class EosBridgePlanCard extends EosBridgeBase {
       ? `${t.updated} ${fmtTime(this._hass, data.generated_at)}` +
         (data.total_costs != null ? ` · ${t.costs} ${num(data.total_costs, 2)} ${esc(data.currency)}` : "")
       : "";
-    this.shadowRoot.innerHTML = `<style>${STYLE}${PLAN_STYLE}</style><ha-card>
+    this.shadowRoot.innerHTML = `<style>${STYLE}${PLAN_STYLE}</style><ha-card>${outdated(data, t)}
       <div class="head"><div class="title">${esc(this._config.title || t.plan)}</div>
       <div class="sub">${sub}</div></div>${body}</ha-card>`;
     this._bindTooltip(data, t);

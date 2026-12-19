@@ -13,6 +13,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import Unauthorized
 from homeassistant.helpers import entity_registry as er
+from homeassistant.loader import async_get_loaded_integration
 from homeassistant.util import dt as dt_util
 
 from eos_client import NativeSolution
@@ -144,6 +145,7 @@ def overview(hass: HomeAssistant, entry: EosConfigEntry) -> dict[str, Any]:
     ]
     return {
         "entry_id": entry.entry_id,
+        "version": str(async_get_loaded_integration(hass, DOMAIN).version),
         "now": dt_util.now().isoformat(),
         "currency": hass.config.currency,
         "generated_at": plan.generated_at.isoformat() if plan else None,

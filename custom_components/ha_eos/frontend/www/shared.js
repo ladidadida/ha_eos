@@ -37,6 +37,8 @@ export const STYLE = `
   button[disabled] { opacity: 0.5; cursor: default; }
   ul { margin: 0; padding-left: 18px; }
   .error { color: var(--error-color, #db4437); }
+  .outdated { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px;
+    padding: 6px 10px; border-radius: 6px; background: var(--warning-color, #ffa600); color: var(--text-primary-color, #fff); }
   .tip { pointer-events: none; }
 `;
 
@@ -148,6 +150,27 @@ export function bindRangeInputs(root, card) {
   });
 }
 
+const LOADED = new URL(import.meta.url).searchParams.get("v");
+
+function same(a, b) {
+  return !!b && a.length === b.length && a.every((v, i) => v === b[i]);
+}
+
+export function setRange(box, value, card) {
+  if (!box || box === card.shadowRoot.activeElement || card._dragging) return;
+  const empty = value === null || value === undefined || value === "" || Number.isNaN(Number(value));
+  box.value = empty ? "" : value;
+  const range = box.parentElement?.querySelector("input[type=range]");
+  if (!range) return;
+  range.classList.toggle("empty", empty);
+  if (!empty) range.value = value;
+}
+
+export function outdated(data, t) {
+  if (!LOADED || !data?.version || data.version === LOADED) return "";
+  return `<div class="outdated">${t.outdated} <button class="reload">${t.reload}</button></div>`;
+}
+
 export class EosBridgeBase extends HTMLElement {
   constructor() {
     super();
@@ -164,21 +187,38 @@ export class EosBridgeBase extends HTMLElement {
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
-    const key = [hass.language, hass.locale, hass.config?.time_zone, ...this._watched().map((id) => hass.states[id])];
-    const changed = !this._key || key.length !== this._key.length || key.some((k, i) => k !== this._key[i]);
-    this._key = key;
+    const locale = [hass.language, hass.locale, hass.config?.time_zone];
+    const states = this._watched().map((id) => hass.states[id]);
+    const localeChanged = !same(locale, this._localeKey);
+    const statesChanged = !same(states, this._statesKey);
+    this._localeKey = locale;
+    this._statesKey = states;
     if (first || Date.now() - this._loaded > REFRESH_MS) this._load();
-    else if (changed && !this._editing()) this._render();
+    else if (localeChanged || this._stale) this._draw();
+    else if (statesChanged) this._live();
   }
 
   _watched() {
     return [];
   }
 
+  _live() {}
+
+  _draw() {
+    if (this._editing()) {
+      this._stale = true;
+      return;
+    }
+    this._stale = false;
+    this._render();
+    this._live();
+    this.shadowRoot.querySelector("button.reload")?.addEventListener("click", () => location.reload());
+  }
+
   connectedCallback() {
     this._timer = setInterval(() => this._load(), REFRESH_MS);
     this._resize = new ResizeObserver(() => {
-      if (this._drawnWidth && this._width() !== this._drawnWidth && !this._editing()) this._render();
+      if (this._drawnWidth && this._width() !== this._drawnWidth) this._draw();
     });
     this._resize.observe(this);
   }
@@ -198,9 +238,7 @@ export class EosBridgeBase extends HTMLElement {
     return active?.tagName === "INPUT" && !["range", "checkbox"].includes(active.type);
   }
 
-  async _load() {
-    if (!this._hass) return;
-    this._loaded = Date.now();
+  async _fetch() {
     try {
       const msg = { type: "ha_eos/overview" };
       if (this._config.entry_id) msg.entry_id = this._config.entry_id;
@@ -209,7 +247,17 @@ export class EosBridgeBase extends HTMLElement {
     } catch (err) {
       this._error = err?.code === "not_loaded" ? text(this._hass).notLoaded : err?.message;
     }
-    if (!this._editing()) this._render();
+    const { now, ...rest } = this._data || {};
+    const key = JSON.stringify([rest, this._error]);
+    const changed = key !== this._dataKey;
+    this._dataKey = key;
+    return changed;
+  }
+
+  async _load() {
+    if (!this._hass) return;
+    this._loaded = Date.now();
+    if ((await this._fetch()) || this._stale) this._draw();
   }
 
   getCardSize() {

@@ -297,3 +297,9 @@ plan; batteries and vehicles get a planned state of charge.
   weekly plan and cheap charging price into the vehicle subentry, which reloads the entry. It
   needs the same right as the entities: control permission on the vehicle's one-off switch, so
   regular users may use it and read-only users may not.
+- Card redraws: a card rebuilds its DOM only when the overview changed (ignoring `now`), the
+  locale changed or its width changed, and not while an input has focus (then on the next
+  update). Home Assistant's frequent `hass` updates only refresh the vehicle card's live values
+  (SoC, plug, charge limit, one-off target, extra entities) in place, skipping a focused or
+  dragged input. The overview carries the integration `version`; a card whose module version
+  differs (browser still running old code after an update) shows a reload hint.

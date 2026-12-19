@@ -1,7 +1,7 @@
 // Grid energy cost, savings and charging per day or month.
 
 const version = new URL(import.meta.url).search;
-const { EosBridgeBase, STYLE, text, zone, esc, num, niceTicks } = await import(`./shared.js${version}`);
+const { EosBridgeBase, outdated, STYLE, text, zone, esc, num, niceTicks } = await import(`./shared.js${version}`);
 
 export class EosBridgeStatisticsCard extends EosBridgeBase {
   static getStubConfig() {
@@ -44,7 +44,10 @@ export class EosBridgeStatisticsCard extends EosBridgeBase {
     } catch (err) {
       this._statsError = err?.message || String(err);
     }
-    if (!this._editing()) this._render();
+    const key = JSON.stringify([this._stats, this._statsError]);
+    if (key === this._statsKey) return;
+    this._statsKey = key;
+    this._draw();
   }
 
   _series(id) {
@@ -73,13 +76,14 @@ export class EosBridgeStatisticsCard extends EosBridgeBase {
     else if (stats && !stats.grid_meter) body = `<div class="muted">${t.noMeter}</div>`;
     else if (stats && this._stats) body = this._content(t, stats, currency);
     const tabs = ["day", "month"].map((p) => `<button data-period="${p}" ${this._period === p ? "disabled" : ""}>${p === "day" ? t.byDay : t.byMonth}</button>`).join(" ");
-    this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card>
+    this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card>${outdated(this._data, t)}
       <div class="head"><div class="title">${esc(this._config.title || t.statistics)}</div><div>${tabs}</div></div>
       ${body}</ha-card>`;
     this.shadowRoot.querySelectorAll("[data-period]").forEach((b) => b.addEventListener("click", () => {
       this._period = b.dataset.period;
       this._stats = undefined;
-      this._render();
+      this._statsKey = undefined;
+      this._draw();
       this._loadStatistics();
     }));
   }
