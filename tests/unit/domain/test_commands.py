@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import datetime, timedelta
+from datetime import datetime
 
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -12,7 +12,6 @@ from custom_components.ha_eos.domain.commands import (
     VehicleCommand,
     WallboxCommand,
     battery_command,
-    planned_run,
     vehicle_command,
     wallbox_command,
 )
@@ -130,17 +129,3 @@ def timed_plan(*runs: tuple[str, str]) -> EnergyManagementPlan:
             ],
         }
     )
-
-
-def test_planned_run() -> None:
-    runs = timed_plan(
-        ("20:30", "NON_EXPORT"),
-        ("21:00", "FORCED_CHARGE"),
-        ("21:15", "FORCED_CHARGE"),
-        ("21:30", "NON_EXPORT"),
-    )
-    at = datetime.fromisoformat("2026-12-12T21:20:00+01:00")
-    assert planned_run(runs, "bat1", at) == ("FORCED_CHARGE", timedelta(minutes=30))
-    assert planned_run(runs, "bat1", AT.replace(hour=22)) == ("NON_EXPORT", None)
-    assert planned_run(runs, "bat2", at) is None
-    assert planned_run(runs, "bat1", AT.replace(hour=20, minute=0)) is None

@@ -34,7 +34,6 @@ from ..const import (
     CONF_MAX_DISCHARGE_POWER_W,
     CONF_MAX_SOC,
     CONF_MIN_CURRENT_A,
-    CONF_MIN_MODE_MINUTES,
     CONF_MIN_SOC,
     CONF_NOMINAL_POWER_W,
     CONF_PEAK_POWER_KWP,
@@ -141,7 +140,6 @@ def build_site(entry: ConfigEntry) -> Site:
                     pv_charge_enable_entity=data.get(CONF_PV_CHARGE_ENABLE_ENTITY),
                     export_power_entity=data.get(CONF_EXPORT_POWER_ENTITY),
                     storage_cost_ct_kwh=float(data.get(CONF_STORAGE_COST_CT_KWH) or 0),
-                    min_mode_minutes=float(data.get(CONF_MIN_MODE_MINUTES) or 0),
                 )
             )
         elif subentry.subentry_type == SUBENTRY_VEHICLE:

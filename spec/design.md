@@ -219,10 +219,8 @@ assume a fixed resolution.
 - A wallbox without enable switch is stopped with setpoint 0.
 - Battery wear: each battery's storage cost (ct/kWh, default 0) is written as
   `levelized_cost_of_storage_amt_kwh`, so EOS only cycles the battery when the price spread pays
-  for it. EOS has no penalty for mode switches; instead each battery has a minimum mode duration
-  (default 0). When the plan switches to a mode (`operation_mode_id`) whose run in the plan is
-  shorter, the executor keeps the last command; a run reaching the end of the plan counts as long.
-  Factor changes within a mode are applied at once. The Planned … sensors show the plan unheld.
+  for it. EOS has no penalty for mode switches, and the executor follows every switch: holding a
+  mode the plan has left would make the plan and the devices disagree.
 - Fallback while a controlled device has no valid command (no plan, plan expired, unsupported
   instruction): batteries self-consume (no grid charging, full discharge, PV charging, no export);
   each wallbox stops or charges at maximum current, as chosen in its configuration. While any

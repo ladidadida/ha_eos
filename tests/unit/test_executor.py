@@ -1,8 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import datetime, timedelta
-from types import SimpleNamespace
+from datetime import timedelta
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
@@ -18,7 +17,7 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from custom_components.ha_eos.bridge.config import build_site
-from custom_components.ha_eos.bridge.executor import ISSUE_FALLBACK, EosExecutor, _number_value
+from custom_components.ha_eos.bridge.executor import ISSUE_FALLBACK, _number_value
 from custom_components.ha_eos.const import DOMAIN
 from custom_components.ha_eos.domain.actuation import Target, battery_targets, wallbox_targets
 from custom_components.ha_eos.domain.commands import (
@@ -40,7 +39,6 @@ from tests.common import (
     MockEos,
     load_fixture,
 )
-from tests.unit.domain.test_commands import timed_plan
 
 
 def number(unit: str, high: float, step: float = 1, low: float = 0) -> dict[str, object]:
@@ -185,39 +183,6 @@ def test_number_value(
     value: float, unit: str | None, attributes: dict[str, object], expected: float | None
 ) -> None:
     assert _number_value(Target("number.x", value, unit), attributes) == expected
-
-
-def test_short_mode_switches_are_skipped(
-    hass: HomeAssistant, config_entry: MockConfigEntry
-) -> None:
-    site = build_site(config_entry)
-    battery = replace(site.batteries[0], min_mode_minutes=30)
-    site = replace(site, batteries=(battery,), wallboxes=())
-    coordinator = SimpleNamespace(data=None)
-    executor = EosExecutor(hass, coordinator, site)  # type: ignore[arg-type]
-
-    def grid_charge(time: str) -> float:
-        at = datetime.fromisoformat(f"2026-12-12T{time}:00+01:00")
-        targets = executor.commands(at)[0][2]
-        return next(t.value for t in targets if t.entity_id == BAT1_GRID_CHARGE)
-
-    coordinator.data = SimpleNamespace(
-        plan=timed_plan(
-            ("20:30", "FORCED_CHARGE"),
-            ("21:00", "NON_EXPORT"),
-            ("21:15", "FORCED_CHARGE"),
-            ("22:00", "NON_EXPORT"),
-            ("22:30", "SELF_CONSUMPTION"),
-        )
-    )
-    assert grid_charge("20:45") == 5000
-    assert grid_charge("21:05") == 5000
-    assert grid_charge("21:20") == 5000
-    assert grid_charge("22:05") == 0
-    assert grid_charge("22:35") == 0
-
-    executor.site = replace(site, batteries=(replace(battery, min_mode_minutes=0),))
-    assert grid_charge("21:05") == 0
 
 
 def test_battery_switches_off_first_and_on_last(config_entry: MockConfigEntry) -> None:

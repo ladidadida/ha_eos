@@ -163,8 +163,7 @@
             "discharge_enable_entity": "Discharging enabled switch",
             "pv_charge_enable_entity": "PV charging enabled switch",
             "export_power_entity": "Grid export power setpoint",
-            "storage_cost_ct_kwh": "Battery wear per kWh",
-            "min_mode_minutes": "Minimum mode duration"
+            "storage_cost_ct_kwh": "Battery wear per kWh"
           },
           "data_description": {
             "name": "Becomes the device ID in EOS and cannot be changed later.",
@@ -180,8 +179,7 @@
             "discharge_enable_entity": "Optional. Switch that is on while discharging is allowed.",
             "pv_charge_enable_entity": "Optional. Switch allowing charging from PV surplus. Without it PV charging stays on.",
             "export_power_entity": "Optional. Number entity taking the battery's grid export power. Without it EOS plans no battery export.",
-            "storage_cost_ct_kwh": "What each kWh taken from the battery costs in wear, in ct. EOS only charges and discharges when the price difference is larger. Estimate: purchase price ÷ (capacity in kWh × full cycles over its life). E.g. 5000 € ÷ (5 kWh × 6000 cycles) ≈ 17 ct. 0 treats cycling as free.",
-            "min_mode_minutes": "Shortest time the battery stays in one mode, e.g. 30. The plan may switch between charging, holding and self-consumption every 15 minutes; shorter switches are skipped and the current mode is kept. Useful for batteries that switch slowly. 0 follows every switch."
+            "storage_cost_ct_kwh": "What each kWh taken from the battery costs in wear, in ct. EOS only charges and discharges when the price difference is larger. Estimate: purchase price ÷ (capacity in kWh × full cycles over its life). E.g. 5000 € ÷ (5 kWh × 6000 cycles) ≈ 17 ct. 0 treats cycling as free."
           },
           "description": "Nothing is controlled until you turn on the Control switch of the battery. Until then the integration only shows what it would do as Planned … sensors, so you can check the plan first."
         },
@@ -200,8 +198,7 @@
             "discharge_enable_entity": "Discharging enabled switch",
             "pv_charge_enable_entity": "PV charging enabled switch",
             "export_power_entity": "Grid export power setpoint",
-            "storage_cost_ct_kwh": "Battery wear per kWh",
-            "min_mode_minutes": "Minimum mode duration"
+            "storage_cost_ct_kwh": "Battery wear per kWh"
           },
           "data_description": {
             "inverter": "The inverter that charges and discharges this battery. A battery with its own inverter (AC coupled) gets an inverter of its own.",
@@ -216,8 +213,7 @@
             "discharge_enable_entity": "Optional. Switch that is on while discharging is allowed.",
             "pv_charge_enable_entity": "Optional. Switch allowing charging from PV surplus. Without it PV charging stays on.",
             "export_power_entity": "Optional. Number entity taking the battery's grid export power. Without it EOS plans no battery export.",
-            "storage_cost_ct_kwh": "What each kWh taken from the battery costs in wear, in ct. EOS only charges and discharges when the price difference is larger. Estimate: purchase price ÷ (capacity in kWh × full cycles over its life). E.g. 5000 € ÷ (5 kWh × 6000 cycles) ≈ 17 ct. 0 treats cycling as free.",
-            "min_mode_minutes": "Shortest time the battery stays in one mode, e.g. 30. The plan may switch between charging, holding and self-consumption every 15 minutes; shorter switches are skipped and the current mode is kept. Useful for batteries that switch slowly. 0 follows every switch."
+            "storage_cost_ct_kwh": "What each kWh taken from the battery costs in wear, in ct. EOS only charges and discharges when the price difference is larger. Estimate: purchase price ÷ (capacity in kWh × full cycles over its life). E.g. 5000 € ÷ (5 kWh × 6000 cycles) ≈ 17 ct. 0 treats cycling as free."
           },
           "description": "Nothing is controlled until you turn on the Control switch of the battery. Until then the integration only shows what it would do as Planned … sensors, so you can check the plan first."
         }

@@ -47,7 +47,6 @@ class Battery:
     pv_charge_enable_entity: str | None = None
     export_power_entity: str | None = None
     storage_cost_ct_kwh: float = 0.0
-    min_mode_minutes: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)

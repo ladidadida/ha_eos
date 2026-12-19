@@ -25,20 +25,16 @@ from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import PowerConverter
 
-from eos_client import EnergyManagementPlan
-
 from ..const import DOMAIN, LOGGER
 from ..domain.actuation import Target, battery_targets, wallbox_targets
 from ..domain.commands import (
-    BatteryCommand,
     battery_command,
     battery_fallback,
-    planned_run,
     wallbox_command,
     wallbox_fallback,
 )
 from ..domain.schedule import slot_start
-from ..domain.site import Battery, Site
+from ..domain.site import Site
 from .coordinator import EosCoordinator
 from .states import plug_entities
 
@@ -65,7 +61,6 @@ class EosExecutor:
         self.fallback: set[str] = set()
         self.fallback_names: set[str] = set()
         self.without_plan: set[str] = set()
-        self._held: dict[str, tuple[str | None, BatteryCommand]] = {}
         self._rewrite: set[str] = set()
         self._lock = asyncio.Lock()
         self._listeners: list[CALLBACK_TYPE] = []
@@ -117,10 +112,6 @@ class EosExecutor:
         result: list[tuple[str, str, list[Target], bool]] = []
         for battery in self.site.batteries:
             command = battery_command(plan, self.site, battery, at)
-            if plan is None or command is None:
-                self._held.pop(battery.device_id, None)
-            else:
-                command = self._hold(plan, battery, at, command)
             fallback = command is None
             command = command or battery_fallback(battery)
             targets = battery_targets(battery, command)
@@ -132,21 +123,6 @@ class EosExecutor:
             targets = wallbox_targets(wallbox, command)
             result.append((wallbox.device_id, wallbox.name, targets, fallback))
         return result
-
-    def _hold(
-        self, plan: EnergyManagementPlan, battery: Battery, at: datetime, command: BatteryCommand
-    ) -> BatteryCommand:
-        """Keep the current mode while the plan switches to one for less than the minimum."""
-        run = planned_run(plan, battery.device_id, at)
-        if run is None:
-            return command
-        mode, length = run
-        held = self._held.get(battery.device_id)
-        minimum = timedelta(minutes=battery.min_mode_minutes)
-        if held is not None and held[0] != mode and length is not None and length < minimum:
-            return held[1]
-        self._held[battery.device_id] = (mode, command)
-        return command
 
     def awaits_fresh_plan(self, at: datetime) -> bool:
         """True early in an interval whose run has not replaced the plan yet."""

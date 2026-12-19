@@ -42,7 +42,6 @@ from ..const import (
     CONF_MAX_DISCHARGE_POWER_W,
     CONF_MAX_SOC,
     CONF_MIN_CURRENT_A,
-    CONF_MIN_MODE_MINUTES,
     CONF_MIN_SOC,
     CONF_NOMINAL_POWER_W,
     CONF_PEAK_POWER_KWP,
@@ -198,9 +197,6 @@ class BatterySubentryFlow(DeviceSubentryFlow):
                     unit_of_measurement="ct/kWh",
                     mode=NumberSelectorMode.BOX,
                 )
-            ),
-            probatio.Required(CONF_MIN_MODE_MINUTES, default=0): NumberSelector(
-                NumberSelectorConfig(min=0, max=120, step=5, unit_of_measurement="min")
             ),
         }
 

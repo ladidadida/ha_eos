@@ -38,7 +38,6 @@ CONF_DISCHARGE_ENABLE_ENTITY: Final = "discharge_enable_entity"
 CONF_PV_CHARGE_ENABLE_ENTITY: Final = "pv_charge_enable_entity"
 CONF_EXPORT_POWER_ENTITY: Final = "export_power_entity"
 CONF_STORAGE_COST_CT_KWH: Final = "storage_cost_ct_kwh"
-CONF_MIN_MODE_MINUTES: Final = "min_mode_minutes"
 CONF_WEEKLY_PLAN: Final = "weekly_plan"
 CONF_CHEAP_PRICE_CT_KWH: Final = "cheap_price_ct_kwh"
 WEEKDAYS: Final = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
