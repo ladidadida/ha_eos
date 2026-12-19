@@ -7,8 +7,9 @@ from typing import Any
 import probatio
 from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.config_entries import ConfigSubentryFlow, SubentryFlowResult
-from homeassistant.const import CONF_NAME
+from homeassistant.const import CONF_NAME, CONF_URL
 from homeassistant.data_entry_flow import section as form_section
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
@@ -21,8 +22,11 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.util import slugify
 
+from eos_client import EosClient, EosError
+
 from ..const import (
     CONF_AZIMUTH,
+    CONF_BATTERY_PROFILE,
     CONF_CAPACITY_WH,
     CONF_CHEAP_PRICE_CT_KWH,
     CONF_CONNECTED_ENTITY,
@@ -80,6 +84,30 @@ from .fields import (
 class DeviceSubentryFlow(ConfigSubentryFlow):
     """Common add/reconfigure handling. The device ID is derived from the name once."""
 
+    preferred_profiles: tuple[str, ...] = ()
+    _profiles: list[str] | None = None
+
+    async def _async_load_profiles(self) -> None:
+        if not self.preferred_profiles or self._profiles is not None:
+            return
+        client = EosClient(async_get_clientsession(self.hass), self._get_entry().data[CONF_URL])
+        try:
+            self._profiles = await client.get_profile_names("battery")
+        except EosError:
+            self._profiles = []
+
+    def _profile_field(self) -> dict[Any, Any]:
+        names = self._profiles or []
+        default = next((p for p in self.preferred_profiles if p in names), None)
+        default = default or (names[0] if names else self.preferred_profiles[0])
+        return {
+            probatio.Required(CONF_BATTERY_PROFILE, default=default): SelectSelector(
+                SelectSelectorConfig(
+                    options=names, custom_value=True, mode=SelectSelectorMode.DROPDOWN
+                )
+            )
+        }
+
     def _schema(self, device_id: str | None) -> dict[Any, Any]:
         raise NotImplementedError
 
@@ -94,6 +122,7 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
         }
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        await self._async_load_profiles()
         errors: dict[str, str] = {}
         if user_input is not None:
             data = dict(user_input)
@@ -119,6 +148,7 @@ class DeviceSubentryFlow(ConfigSubentryFlow):
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
+        await self._async_load_profiles()
         subentry = self._get_reconfigure_subentry()
         device_id = subentry.data[CONF_DEVICE_ID]
         errors: dict[str, str] = {}
@@ -148,6 +178,8 @@ class InverterSubentryFlow(DeviceSubentryFlow):
 
 
 class BatterySubentryFlow(DeviceSubentryFlow):
+    preferred_profiles = ("generic-lfp",)
+
     def _free_inverters(self, device_id: str | None) -> list[SelectOptionDict]:
         entry = self._get_entry()
         taken = {
@@ -178,6 +210,7 @@ class BatterySubentryFlow(DeviceSubentryFlow):
                     options=self._free_inverters(device_id), mode=SelectSelectorMode.DROPDOWN
                 )
             ),
+            **self._profile_field(),
             probatio.Required(CONF_CAPACITY_WH): watt_hours(),
             probatio.Required(CONF_MAX_CHARGE_POWER_W): watts(),
             probatio.Required(CONF_MAX_DISCHARGE_POWER_W): watts(),
@@ -202,6 +235,8 @@ class BatterySubentryFlow(DeviceSubentryFlow):
 
 
 class VehicleSubentryFlow(DeviceSubentryFlow):
+    preferred_profiles = ("generic-ev", "generic-lfp")
+
     def _validate(self, user_input: dict[str, Any]) -> dict[str, str]:
         plan = user_input.get(CONF_WEEKLY_PLAN) or {}
         for day in WEEKDAYS:
@@ -215,6 +250,7 @@ class VehicleSubentryFlow(DeviceSubentryFlow):
             plan[probatio.Optional(f"{day}_time")] = TimeSelector()
             plan[probatio.Optional(f"{day}_soc")] = percent()
         return {
+            **self._profile_field(),
             probatio.Required(CONF_CAPACITY_WH): watt_hours(),
             probatio.Required(CONF_MAX_CHARGE_POWER_W): watts(),
             probatio.Optional(CONF_SOC_ENTITY): SOC_SELECTOR,

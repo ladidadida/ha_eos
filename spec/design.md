@@ -221,6 +221,11 @@ assume a fixed resolution.
   `levelized_cost_of_storage_amt_kwh`, so EOS only cycles the battery when the price spread pays
   for it. EOS has no penalty for mode switches, and the executor follows every switch: holding a
   mode the plan has left would make the plan and the devices disagree.
+- Battery profiles: battery and vehicle subentries select a profile from EOS's profile store
+  (`GET /v1/profile/battery`, packaged and user profiles; a name may also be typed). The
+  default is `generic-lfp` for a battery and `generic-ev`, else `generic-lfp`, for a vehicle. It
+  is written as `battery_profile`; a subentry without a choice writes none, so EOS uses its
+  default. The bridge does not create or edit profiles.
 - Fallback while a controlled device has no valid command (no plan, plan expired, unsupported
   instruction): batteries self-consume (no grid charging, full discharge, PV charging, no export);
   each wallbox stops or charges at maximum current, as chosen in its configuration. While any

@@ -117,6 +117,18 @@ async def test_get_config_value_null(aiohttp_server: ServerFactory) -> None:
         assert await client.get_config_value(["devices", "batteries"]) is None
 
 
+async def test_profile_names(aiohttp_server: ServerFactory) -> None:
+    profiles = [
+        {"name": "generic-lfp", "source": "package", "packaged": True},
+        {"name": "my-battery", "source": "user", "packaged": False},
+    ]
+    client, session = await make_client(
+        aiohttp_server, [web.get("/v1/profile/battery", json_handler(profiles))]
+    )
+    async with session:
+        assert await client.get_profile_names("battery") == ["generic-lfp", "my-battery"]
+
+
 async def test_problem_details_error(aiohttp_server: ServerFactory) -> None:
     problem = {
         "type": "about:blank",

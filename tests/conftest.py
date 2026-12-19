@@ -36,6 +36,7 @@ def mock_eos() -> Iterator[MockEos]:
         set_config_value=AsyncMock(return_value={}),
         put_measurement_value=AsyncMock(return_value=None),
         run_energy_management=AsyncMock(return_value=plan),
+        get_profile_names=AsyncMock(return_value=["generic-ev", "generic-lfp", "legacy-flat"]),
     )
     with patch.multiple(EosClient, **{f.name: getattr(mocks, f.name) for f in fields(MockEos)}):
         yield mocks

@@ -51,6 +51,16 @@ def test_eos_devices(config_entry: MockConfigEntry) -> None:
     assert devices["electric_vehicles"]["ev2"]["charge_rates"] is None
 
 
+def test_profile_is_written_only_when_chosen(config_entry: MockConfigEntry) -> None:
+    site = build_site(config_entry)
+    assert "battery_profile" not in eos_devices(site)["electric_vehicles"]["ev1"]
+    vehicle = replace(site.vehicles[0], battery_profile="generic-ev")
+    battery = replace(site.batteries[0], battery_profile="my-battery")
+    devices = eos_devices(replace(site, vehicles=(vehicle,), batteries=(battery,)))
+    assert devices["electric_vehicles"]["ev1"]["battery_profile"] == "generic-ev"
+    assert devices["batteries"]["bat1"]["battery_profile"] == "my-battery"
+
+
 def test_battery_without_actuators_plans_self_consumption(config_entry: MockConfigEntry) -> None:
     devices = eos_devices(build_site(config_entry))
     bat2 = devices["batteries"]["bat2"]

@@ -47,6 +47,7 @@ class Battery:
     pv_charge_enable_entity: str | None = None
     export_power_entity: str | None = None
     storage_cost_ct_kwh: float = 0.0
+    battery_profile: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,6 +61,7 @@ class Vehicle:
     plugged_entity: str | None = None
     weekly_plan: tuple[PlanEntry, ...] = ()
     cheap_price_ct_kwh: float | None = None
+    battery_profile: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -129,3 +129,4 @@ class MockEos:
     set_config_value: AsyncMock
     put_measurement_value: AsyncMock
     run_energy_management: AsyncMock
+    get_profile_names: AsyncMock

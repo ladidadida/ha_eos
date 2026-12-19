@@ -150,6 +150,7 @@
         "user": {
           "title": "Add battery",
           "data": {
+            "battery_profile": "Battery profile",
             "name": "Name",
             "inverter": "Inverter",
             "capacity_wh": "Usable capacity",
@@ -166,6 +167,7 @@
             "storage_cost_ct_kwh": "Battery wear per kWh"
           },
           "data_description": {
+            "battery_profile": "EOS profile describing how the battery charges and discharges (power by temperature and state of charge, efficiency). The list shows the profiles of your EOS; generic-lfp fits most home batteries. Profiles are added in EOSdash under Profiles.",
             "name": "Becomes the device ID in EOS and cannot be changed later.",
             "inverter": "The inverter that charges and discharges this battery. A battery with its own inverter (AC coupled) gets an inverter of its own.",
             "capacity_wh": "Usable capacity in Wh, e.g. 10000 for 10 kWh.",
@@ -186,6 +188,7 @@
         "reconfigure": {
           "title": "Battery {device_id}",
           "data": {
+            "battery_profile": "Battery profile",
             "inverter": "Inverter",
             "capacity_wh": "Usable capacity",
             "max_charge_power_w": "Maximum charging power",
@@ -201,6 +204,7 @@
             "storage_cost_ct_kwh": "Battery wear per kWh"
           },
           "data_description": {
+            "battery_profile": "EOS profile describing how the battery charges and discharges (power by temperature and state of charge, efficiency). The list shows the profiles of your EOS; generic-lfp fits most home batteries. Profiles are added in EOSdash under Profiles.",
             "inverter": "The inverter that charges and discharges this battery. A battery with its own inverter (AC coupled) gets an inverter of its own.",
             "capacity_wh": "Usable capacity in Wh, e.g. 10000 for 10 kWh.",
             "max_charge_power_w": "Highest charging power of the battery in W.",
@@ -235,6 +239,7 @@
         "user": {
           "title": "Add electric vehicle",
           "data": {
+            "battery_profile": "Battery profile",
             "name": "Name",
             "capacity_wh": "Battery capacity",
             "max_charge_power_w": "Maximum charging power",
@@ -243,6 +248,7 @@
             "cheap_price_ct_kwh": "Cheap charging up to"
           },
           "data_description": {
+            "battery_profile": "EOS profile describing how the car charges (power, charging losses). The list shows the profiles of your EOS; generic-ev (from EOS 0.4.2) includes the losses of the onboard charger. Profiles are added in EOSdash under Profiles.",
             "name": "Becomes the device ID in EOS and cannot be changed later.",
             "capacity_wh": "Usable battery capacity in Wh, e.g. 58000 for 58 kWh.",
             "max_charge_power_w": "Highest AC charging power of the vehicle (onboard charger), e.g. 11000 W. The wallbox limit applies as well.",
@@ -292,6 +298,7 @@
         "reconfigure": {
           "title": "Electric vehicle {device_id}",
           "data": {
+            "battery_profile": "Battery profile",
             "capacity_wh": "Battery capacity",
             "max_charge_power_w": "Maximum charging power",
             "soc_entity": "State of charge sensor",
@@ -299,6 +306,7 @@
             "cheap_price_ct_kwh": "Cheap charging up to"
           },
           "data_description": {
+            "battery_profile": "EOS profile describing how the car charges (power, charging losses). The list shows the profiles of your EOS; generic-ev (from EOS 0.4.2) includes the losses of the onboard charger. Profiles are added in EOSdash under Profiles.",
             "capacity_wh": "Usable battery capacity in Wh, e.g. 58000 for 58 kWh.",
             "max_charge_power_w": "Highest AC charging power of the vehicle (onboard charger), e.g. 11000 W. The wallbox limit applies as well.",
             "soc_entity": "Sensor or number helper with the vehicle's state of charge in %. Needed to plan towards a charge target.",

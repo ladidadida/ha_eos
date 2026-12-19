@@ -35,8 +35,11 @@ Everything EOS needs to plan is set in Home Assistant; nothing has to be configu
      data (free, no account) and calibrates it with the inverter's PV production meter.
    - **Battery**, assigned to its own inverter. An AC coupled battery and a separate PV inverter
      are two inverters.
-     Its wear cost per kWh keeps EOS from cycling it for small price differences, and a minimum
-     mode duration keeps slow batteries from switching for single quarter hours.
+     Its wear cost per kWh keeps EOS from cycling it for small price differences.
+     Battery and vehicle each pick one of the battery profiles of your EOS, which describe their
+     power by temperature and state of charge and their losses: `generic-lfp` for home
+     batteries, `generic-ev` for cars (EOS 0.4.2 and later). Own profiles are added in EOSdash
+     under Profiles.
    - **Electric vehicle** and its **wallbox**. The vehicle's weekly plan says by when it needs
      which state of charge, e.g. Wednesday 07:30 and Saturday 09:00 100 %; the optional cheap
      charging price lets EOS charge beyond that whenever power is cheap. For a single trip set

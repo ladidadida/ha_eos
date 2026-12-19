@@ -10,6 +10,7 @@ from homeassistant.config_entries import ConfigEntry
 
 from ..const import (
     CONF_AZIMUTH,
+    CONF_BATTERY_PROFILE,
     CONF_CAPACITY_WH,
     CONF_CHEAP_PRICE_CT_KWH,
     CONF_CONNECTED_ENTITY,
@@ -140,6 +141,7 @@ def build_site(entry: ConfigEntry) -> Site:
                     pv_charge_enable_entity=data.get(CONF_PV_CHARGE_ENABLE_ENTITY),
                     export_power_entity=data.get(CONF_EXPORT_POWER_ENTITY),
                     storage_cost_ct_kwh=float(data.get(CONF_STORAGE_COST_CT_KWH) or 0),
+                    battery_profile=data.get(CONF_BATTERY_PROFILE) or None,
                 )
             )
         elif subentry.subentry_type == SUBENTRY_VEHICLE:
@@ -154,6 +156,7 @@ def build_site(entry: ConfigEntry) -> Site:
                     plugged_entity=data.get(CONF_PLUGGED_ENTITY),
                     weekly_plan=weekly_plan(data.get(CONF_WEEKLY_PLAN) or {}),
                     cheap_price_ct_kwh=_float(data.get(CONF_CHEAP_PRICE_CT_KWH)),
+                    battery_profile=data.get(CONF_BATTERY_PROFILE) or None,
                 )
             )
         elif subentry.subentry_type == SUBENTRY_WALLBOX:

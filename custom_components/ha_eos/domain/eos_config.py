@@ -85,6 +85,7 @@ def eos_devices(site: Site) -> dict[str, dict[str, Any]]:
                 "pv_charge_switchable": battery.pv_charge_enable_entity is not None,
                 "grid_export_rates": None if battery.export_power_entity else [],
                 "levelized_cost_of_storage_amt_kwh": battery.storage_cost_ct_kwh / 100,
+                **_profile(battery.battery_profile),
                 "profile_adjustment": {
                     "nominal_capacity_wh": battery.capacity_wh,
                     "max_charge_power_w": battery.max_charge_power_w,
@@ -97,6 +98,7 @@ def eos_devices(site: Site) -> dict[str, dict[str, Any]]:
             vehicle.device_id: {
                 "device_id": vehicle.device_id,
                 "charge_rates": site.vehicle_charge_rates(vehicle),
+                **_profile(vehicle.battery_profile),
                 "profile_adjustment": {
                     "nominal_capacity_wh": vehicle.capacity_wh,
                     "max_charge_power_w": site.vehicle_rated_power_w(vehicle),
@@ -105,6 +107,11 @@ def eos_devices(site: Site) -> dict[str, dict[str, Any]]:
             for vehicle in site.vehicles
         },
     }
+
+
+def _profile(name: str | None) -> dict[str, str]:
+    """Without a choice the profile is left to EOS."""
+    return {"battery_profile": name} if name else {}
 
 
 def eos_meter_keys(site: Site) -> dict[str, list[str] | None]:

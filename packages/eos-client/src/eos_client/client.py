@@ -100,6 +100,13 @@ class EosClient:
         )
         return EnergyManagementPlan.from_json(data)
 
+    async def get_profile_names(self, kind: str) -> list[str]:
+        """Names of the user and packaged profiles of a kind, e.g. ``battery``."""
+        data = await self._request("GET", f"/v1/profile/{quote(kind, safe='')}")
+        if not isinstance(data, list):
+            raise EosResponseError(f"Expected a JSON list, got {type(data).__name__}")
+        return [str(item["name"]) for item in data if isinstance(item, dict) and "name" in item]
+
     async def import_prediction(self, provider_id: str, data: dict[str, Any]) -> None:
         """Push forecast data to an import provider, e.g. ``ElecPriceImport``."""
         await self._request("PUT", f"/v1/prediction/import/{quote(provider_id, safe='')}", data)

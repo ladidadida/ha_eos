@@ -168,10 +168,12 @@ async def test_add_inverter_and_battery(
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
 
-    assert any(
-        c.args[0] == ["devices", "batteries"] and "home_battery" in c.args[1]
+    written = [
+        c.args[1]["home_battery"]
         for c in mock_eos.set_config_value.call_args_list
-    )
+        if c.args[0] == ["devices", "batteries"] and "home_battery" in c.args[1]
+    ]
+    assert written and written[-1]["battery_profile"] == "generic-lfp"
 
 
 async def test_duplicate_name_is_rejected(
@@ -205,6 +207,7 @@ async def test_reconfigure_vehicle(
     updated = config_entry.subentries[subentry.subentry_id]
     assert updated.data == {
         "device_id": "ev2",
+        "battery_profile": "generic-ev",
         "capacity_wh": 77000,
         "max_charge_power_w": 11000,
         "weekly_plan": {},
