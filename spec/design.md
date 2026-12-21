@@ -139,7 +139,7 @@ Errors come as RFC 7807 problem details (`title`, `detail`); unknown routes retu
 - Plugged in comes from the wallbox's connection entity, else from the vehicle's plug entity. The
   wallbox state is live; vehicle cloud data can lag by half an hour.
 - Outdated vehicle SoC is not corrected by the integration; the README describes a helper recipe
-  (manual value, correction flag, template sensor adding wallbox energy). The retired `Corrected
+  (manual value, base SoC and energy set by automations, template sensor adding wallbox energy). The retired `Corrected
   state of charge` number is removed from the entity registry at setup.
 - Before each run the meter readings (grid import, grid export, household load, PV production per
   inverter) are pushed as `PUT /v1/measurement/value` in kWh to measurement keys owned by the

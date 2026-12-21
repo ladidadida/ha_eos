@@ -40,7 +40,7 @@
 - [x] Review event-triggered runs (plug, target, SoC correction, button): the interval run should
   nearly suffice; keep immediate runs only where a user waits for a reaction
 - [x] Remove the built-in vehicle SoC correction in favor of a documented HA helper recipe
-  (manual SoC, correction flag, template sensor adding wallbox energy since the last known SoC)
+  (manual SoC, base SoC and energy set by automations, template sensor adding wallbox energy)
 - [x] EOS upstream issues found in operation: a failing forecast provider no longer aborts the
   run, failed runs report their cause and the log API filters work (all fixed in EOS v0.4.1)
 - [ ] Report to EOS: Forecast.Solar is asked again on every run after HTTP 429 (failures not

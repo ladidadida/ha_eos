@@ -136,7 +136,7 @@ The integration ships its own cards; no separate install is needed. Add them to 
   vehicle: keks                  # optional, the vehicle's device ID; default: the first vehicle
   extra_entities:                # optional, e.g. your own SoC helpers
     - input_number.car_soc_manual
-    - input_boolean.car_soc_correction
+    - input_number.car_soc_base
 - type: custom:eos-bridge-statistics-card
   period: day                    # optional, day or month
   days: 14                       # optional
@@ -184,24 +184,25 @@ better one with Home Assistant helpers:
 
 1. Helpers (Settings → Devices & services → Helpers):
    - Number `input_number.car_soc_manual`, 0–100 %, to type in the real state of charge.
-   - Number `input_number.car_soc_base_energy`, 0–200000 Wh: the wallbox energy at the last known
-     state of charge.
-   - Toggle `input_boolean.car_soc_correction`: on while the typed-in value applies.
-2. Automations:
-   - When `input_number.car_soc_manual` changes: turn the toggle on and set the base energy to the
-     wallbox's charged energy.
-   - When the car's SoC sensor changes (not from or to `unknown`/`unavailable`): turn the toggle
-     off and set the base energy to the wallbox's charged energy.
-   - When the car is plugged in: set the base energy to 0 (the wallbox counts each session from
-     0). When it is unplugged: turn the toggle off.
-3. Template sensor (helper "Template → Sensor", unit %, device class battery), with the car's SoC
-   sensor, the wallbox's charged energy in Wh, an assumed charging efficiency of 0.9 and the
-   battery capacity in Wh:
+   - Number `input_number.car_soc_base`, 0–100 %: the last known state of charge, from the car or
+     typed in.
+   - Number `input_number.car_soc_base_energy`, 0–200000 Wh: the wallbox energy at that moment.
+2. Automations. Each one sets the base energy first and the base state of charge second; in
+   between the sensor shows the old value without the energy charged since, never a value that is
+   too high:
+   - When the car's SoC sensor changes (not from or to `unknown`/`unavailable`): set the base
+     energy to the wallbox's charged energy, then the base state of charge to the car's value.
+   - When `input_number.car_soc_manual` changes: the same with the typed-in value.
+   - When the wallbox's charged energy drops (a new charging session starts at 0): set the base
+     energy to the new value. Do not use the plug for this: some wallboxes reset the counter only
+     seconds after plugging in.
+3. Template sensor (helper "Template → Sensor", unit %, device class battery), with the wallbox's
+   charged energy in Wh, an assumed charging efficiency of 0.9 and the battery capacity in Wh. It
+   reads the car's sensor only through the automations, so a new report never meets an outdated
+   base energy:
 
    ```jinja
-   {% set base = states('input_number.car_soc_manual')
-        if is_state('input_boolean.car_soc_correction', 'on')
-        else states('sensor.car_soc') %}
+   {% set base = states('input_number.car_soc_base') %}
    {% if is_number(base) %}
      {% set charged = [states('sensor.wallbox_charged_energy') | float(0)
           - states('input_number.car_soc_base_energy') | float(0), 0] | max %}
@@ -209,9 +210,29 @@ better one with Home Assistant helpers:
    {% else %}{{ none }}{% endif %}
    ```
 
+   The trigger for a dropping counter, as YAML of the automation:
+
+   ```yaml
+   triggers:
+     - trigger: state
+       entity_id: sensor.wallbox_charged_energy
+   conditions:
+     - condition: template
+       value_template: >-
+         {{ trigger.from_state.state | is_number and trigger.to_state.state | is_number
+            and trigger.to_state.state | float < trigger.from_state.state | float }}
+   actions:
+     - action: input_number.set_value
+       target:
+         entity_id: input_number.car_soc_base_energy
+       data:
+         value: "{{ trigger.to_state.state | float }}"
+   ```
+
 4. Use the template sensor as the vehicle's state of charge sensor. The next run uses a corrected
    value; press Optimize now to plan at once.
 
+A typed-in value applies until the car reports a new one.
 While charging, the sensor adds the charged energy, so EOS sees the rising state of charge between
 the car's reports.
 
