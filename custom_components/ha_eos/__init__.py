@@ -74,7 +74,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: EosConfigEntry) -> bool:
     )
     coordinator.hub_device_id = hub.id
     _remove_retired_entities(hass, entry, site)
-    executor = EosExecutor(hass, coordinator, site, interval)
+    executor = EosExecutor(
+        hass,
+        coordinator,
+        site,
+        interval,
+        runner.targets,
+        lambda vehicle_id: entry.async_create_background_task(
+            hass, runner.async_run("charge_now", [vehicle_id]), "ha_eos charge now ended"
+        ),
+    )
     statistics = EosStatistics(hass, coordinator, site, entry.entry_id)
     await statistics.async_start()
     entry.async_on_unload(statistics.async_stop)

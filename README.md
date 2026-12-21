@@ -45,7 +45,11 @@ Everything EOS needs to plan is set in Home Assistant; nothing has to be configu
    - **Electric vehicle** and its **wallbox**. The vehicle's weekly plan says by when it needs
      which state of charge, e.g. Wednesday 07:30 and Saturday 09:00 100 %; the optional cheap
      charging price lets EOS charge beyond that whenever power is cheap. For a single trip set
-     the vehicle's one-off departure and charge target and turn on One-off target. If the car
+     the vehicle's one-off departure and charge target and turn on One-off target. To charge
+     right away, turn on Charge now: the wallbox charges at full power up to Charge now up to
+     (and the charge limit), bypassing the plan, and the house batteries do not discharge
+     meanwhile unless Charge now from house battery is on. It ends at the target, on unplugging
+     or when turned off, and EOS plans again. If the car
      reports its state of charge only now and then (cloud data), see
      [Vehicle state of charge](#vehicle-state-of-charge).
 4. Nothing is controlled until a device's Control switch is turned on. Until then the Planned …
@@ -153,9 +157,9 @@ The integration ships its own cards; no separate install is needed. Add them to 
   the battery keeps energy for that time, the summary says for when, e.g. "Battery keeps 36 % for
   Sun 17:00 · 40 ct".
 - **Vehicle**: state of charge, next target and planned charging with its price; charge limit,
-  one-off target and weekly plan can be changed directly on the card by every user who may
-  control the vehicle's entities (not read-only users). Charge limit and one-off target apply
-  at once; weekly plan and cheap price apply with "Save".
+  charge now, one-off target and weekly plan can be changed directly on the card by every user
+  who may control the vehicle's entities (not read-only users). Charge limit, charge now and
+  one-off target apply at once; weekly plan and cheap price apply with "Save".
   Percentages have a slider and a number field; extra `input_number` entities get the same.
 - **Statistics**: grid energy cost and savings per day or month, with totals for the period and
   per vehicle (see [Statistics](#statistics); needs the meters described there).

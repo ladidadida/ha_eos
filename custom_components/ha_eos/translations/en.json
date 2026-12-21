@@ -522,14 +522,17 @@
       } },
     "number": {
       "charge_limit": { "name": "Charge limit" },
-      "one_off_soc": { "name": "One-off charge target" }
+      "one_off_soc": { "name": "One-off charge target" },
+      "charge_now_soc": { "name": "Charge now up to" }
     },
     "datetime": { "one_off_departure": {
         "name": "One-off departure"
       } },
     "switch": {
       "control": { "name": "Control" },
-      "one_off": { "name": "One-off target" }
+      "one_off": { "name": "One-off target" },
+      "charge_now": { "name": "Charge now" },
+      "charge_now_battery": { "name": "Charge now from house battery" }
     },
     "sensor": {
       "next_target": { "name": "Next charge target" },

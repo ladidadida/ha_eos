@@ -171,7 +171,8 @@ assume a fixed resolution.
 | Vehicle | `IDLE`, `GRID_SUPPORT_IMPORT` | Charge level relative to max charge power |
 | Home appliance | `RUN`, `OFF` | — |
 
-- The plan is executed as is; no additional optimization or PV surplus control.
+- The plan is executed as is; no additional optimization or PV surplus control. The one exception
+  is Charge now, which the user turns on deliberately (see below).
 - Invalid or unsupported instructions are not executed.
 - A plan expires at `valid_until`. After that a defined fallback behavior applies; the last setpoint
   is not held.
@@ -217,6 +218,14 @@ assume a fixed resolution.
 - A battery's switches that turn off are written before its setpoints and those that turn on
   after them, so a setpoint reaches a device that only accepts it in a mode the switch selects.
 - A wallbox without enable switch is stopped with setpoint 0.
+- Charge now (per vehicle: `Charge now` and `Charge now from house battery` switches, `Charge now
+  up to` number; restored): while on, the vehicle's wallbox gets full power instead of the plan's
+  command. Unless the battery switch is on, every battery gets the plan's command without
+  discharging or export (grid and PV charging stay) while the vehicle is plugged in or its plug
+  state is unknown. It ends when the vehicle's SoC reaches the target (capped at the charge
+  limit), when the vehicle is unplugged or when switched off; then the plan applies again and a
+  run starts with the vehicle in `changed_devices`. Control switches still apply; the first two
+  minutes of an interval delay it like any command.
 - Battery wear: each battery's storage cost (ct/kWh, default 0) is written as
   `levelized_cost_of_storage_amt_kwh`, so EOS only cycles the battery when the price spread pays
   for it. EOS has no penalty for mode switches, and the executor follows every switch: holding a
@@ -275,8 +284,8 @@ plan; batteries and vehicles get a planned state of charge.
   retries on every run). `calibration_enabled` follows whether an inverter has a PV production
   meter. An optional API key (and site ID) is written to the chosen Forecast.Solar, Solcast or
   pvnode provider. No planes: `pvforecast` stays as configured in EOS.
-- Status, current setpoints, plan, forecasts and user targets (charge limit, one-off target, next target) as
-  native HA entities with `unique_id`.
+- Status, current setpoints, plan, forecasts and user targets (charge limit, charge now, one-off
+  target, next target) as native HA entities with `unique_id`.
 
 - Statistics (`bridge/statistics.py`, pricing in `domain/pricing.py`): meter increments of the grid import meter, the grid export meter
   and each wallbox's energy meter are priced with the EOS price of the current slot
@@ -307,6 +316,6 @@ plan; batteries and vehicles get a planned state of charge.
 - Card redraws: a card rebuilds its DOM only when the overview changed (ignoring `now`), the
   locale changed or its width changed, and not while an input has focus (then on the next
   update). Home Assistant's frequent `hass` updates only refresh the vehicle card's live values
-  (SoC, plug, charge limit, one-off target, extra entities) in place, skipping a focused or
-  dragged input. The overview carries the integration `version`; a card whose module version
+  (SoC, plug, charge limit, charge now, one-off target, extra entities) in place, skipping a
+  focused or dragged input. The overview carries the integration `version`; a card whose module version
   differs (browser still running old code after an update) shows a reload hint.

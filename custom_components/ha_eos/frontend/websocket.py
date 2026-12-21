@@ -31,6 +31,9 @@ VEHICLE_ENTITIES = (
     ("datetime", "one_off_departure"),
     ("switch", "one_off"),
     ("sensor", "next_target"),
+    ("switch", "charge_now"),
+    ("number", "charge_now_soc"),
+    ("switch", "charge_now_battery"),
 )
 SLOT_KEYS = {
     "price": "elec_price_amt_kwh",

@@ -56,6 +56,8 @@
   survives seasons and tariff changes; with its own on/off switch
 - [x] Select the EOS battery profile for batteries and vehicles (`generic-ev` from EOS 0.4.2)
 - [ ] Report to EOS: cost per battery mode switch, like the start cost of heat sources
+- [x] Charge now: full power up to a target SoC, bypassing the plan, optionally without
+  discharging the house batteries; ends at the target, on unplugging or when turned off
 
 ## Phase 5 – Vehicle charge plans
 
@@ -100,7 +102,7 @@ Everything adjustable stays an entity, so standard cards and automations keep wo
 - Dynamic vehicle ↔ wallbox assignment (e.g. RFID tag)
 - Phase switching controlled by the integration
 - Parameters of further providers (time-of-use windows, VRM, …) from HA
-- Additional operating modes (instant charging, PV surplus only, manual override)
+- Additional operating modes (PV surplus only, manual override)
 - Integrate device-specific battery profiles once EOS ships them (e.g. sonnenBatterie), e.g.
   suggest the profile matching a device
 - Library of known devices (e.g. go-e, sonnenBatterie) with ready-made actuator mappings and

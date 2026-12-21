@@ -60,6 +60,11 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
         <div class="row"><label>${t.chargeLimit}</label>
           ${rangeInput(`id="limit"`)}</div>
       </div>
+      <div class="section"><h3>${t.chargeNow}</h3><div class="help">${t.chargeNowHelp}</div>
+        <div class="row"><label>${t.active}</label><input type="checkbox" id="now"></div>
+        <div class="row"><label>${t.target}</label>${rangeInput(`id="nowsoc"`)}</div>
+        <div class="row"><label>${t.useBattery}</label><input type="checkbox" id="nowbattery"></div>
+      </div>
       <div class="section"><h3>${t.oneOffTarget}</h3>
         <div class="row"><label>${t.active}</label><input type="checkbox" id="oneoff"></div>
         <div class="row"><label>${t.departure}</label><input type="datetime-local" id="oneoffat"></div>
@@ -90,6 +95,9 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
     setRange(root.getElementById("limit"), state(e.charge_limit), this);
     setRange(root.getElementById("oneoffsoc"), state(e.one_off_soc), this);
     root.getElementById("oneoff").checked = state(e.one_off) === "on";
+    setRange(root.getElementById("nowsoc"), state(e.charge_now_soc), this);
+    root.getElementById("now").checked = state(e.charge_now) === "on";
+    root.getElementById("nowbattery").checked = state(e.charge_now_battery) === "on";
     const at = root.getElementById("oneoffat");
     if (at !== root.activeElement) {
       const value = state(e.one_off_departure);
@@ -108,6 +116,7 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
     if (!v) return [];
     const e = v.entities;
     return [v.soc_entity, v.plugged_entity, e.charge_limit, e.one_off, e.one_off_departure, e.one_off_soc,
+      e.charge_now, e.charge_now_soc, e.charge_now_battery,
       ...(this._config.extra_entities || [])].filter(Boolean);
   }
 
@@ -145,6 +154,12 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
     });
     root.getElementById("oneoffsoc")?.addEventListener("change", (ev) =>
       call("number", "set_value", { entity_id: e.one_off_soc, value: Number(ev.target.value) }));
+    root.getElementById("now")?.addEventListener("change", (ev) =>
+      call("switch", ev.target.checked ? "turn_on" : "turn_off", { entity_id: e.charge_now }));
+    root.getElementById("nowsoc")?.addEventListener("change", (ev) =>
+      call("number", "set_value", { entity_id: e.charge_now_soc, value: Number(ev.target.value) }));
+    root.getElementById("nowbattery")?.addEventListener("change", (ev) =>
+      call("switch", ev.target.checked ? "turn_on" : "turn_off", { entity_id: e.charge_now_battery }));
     root.querySelectorAll("[data-extra]").forEach((input) => input.addEventListener("change", (ev) =>
       call(ev.target.dataset.extra.split(".")[0], "set_value", { entity_id: ev.target.dataset.extra, value: Number(ev.target.value) })));
     root.querySelectorAll("[data-toggle]").forEach((input) => input.addEventListener("change", (ev) =>
@@ -180,6 +195,6 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
   }
 
   getCardSize() {
-    return 9;
+    return 11;
   }
 }

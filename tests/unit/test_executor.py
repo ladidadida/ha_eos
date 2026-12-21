@@ -34,6 +34,8 @@ from tests.common import (
     BAT1_PV_CHARGE,
     CONNECTED_WB1,
     NOW,
+    PLUG_EV1,
+    SOC_EV1,
     WB1_CURRENT,
     WB1_ENABLE,
     MockEos,
@@ -232,3 +234,94 @@ async def test_plugging_in_rewrites_the_wallbox(
     hass.states.async_set(CONNECTED_WB1, "on", {"friendly_name": "still connected"})
     await hass.async_block_till_done()
     assert len(services.turn_on) == 1
+
+
+async def switch_vehicle(
+    hass: HomeAssistant, entry: MockConfigEntry, key: str, on: bool = True
+) -> None:
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "switch", DOMAIN, f"{entry.entry_id}_ev1_{key}"
+    )
+    assert entity_id is not None
+    service = "turn_on" if on else "turn_off"
+    await hass.services.async_call("switch", service, {ATTR_ENTITY_ID: entity_id}, blocking=True)
+    await hass.async_block_till_done()
+
+
+def vehicle_state(hass: HomeAssistant, entry: MockConfigEntry, domain: str, key: str) -> str:
+    entity_id = er.async_get(hass).async_get_entity_id(
+        domain, DOMAIN, f"{entry.entry_id}_ev1_{key}"
+    )
+    assert entity_id is not None
+    state = hass.states.get(entity_id)
+    assert state is not None
+    return state.state
+
+
+async def without_plan(
+    hass: HomeAssistant,
+    services: Services,
+    entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """After the plan's expiry the wallbox is off and the battery self-consumes."""
+    await control(hass, entry, "bat1")
+    await control(hass, entry, "wb1")
+    valid_until = dt_util.parse_datetime(load_fixture("plan")["valid_until"])
+    assert valid_until is not None
+    freezer.move_to(valid_until + timedelta(minutes=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    hass.states.async_set(BAT1_GRID_CHARGE, "0", number("W", 10000))
+    hass.states.async_set(BAT1_DISCHARGE_ENABLE, "on")
+    hass.states.async_set(BAT1_DISCHARGE_LIMIT, "5", number("kW", 10, 0.1))
+    hass.states.async_set(WB1_ENABLE, "off")
+    for calls in (services.set_value, services.turn_on, services.turn_off):
+        calls.clear()
+
+
+async def test_charge_now_bypasses_the_plan_until_the_target(
+    hass: HomeAssistant,
+    services: Services,
+    mock_eos: MockEos,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    hass.states.async_set(PLUG_EV1, "on")
+    hass.states.async_set(SOC_EV1, "50", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    await without_plan(hass, services, config_entry, freezer)
+    runs = mock_eos.run_energy_management.call_count
+
+    await switch_vehicle(hass, config_entry, "charge_now")
+    assert Services.entities(services.turn_on) == {WB1_ENABLE}
+    assert services.values() == {WB1_CURRENT: 16, BAT1_DISCHARGE_LIMIT: 0}
+    assert Services.entities(services.turn_off) == {BAT1_DISCHARGE_ENABLE}
+
+    hass.states.async_set(SOC_EV1, "100", {ATTR_UNIT_OF_MEASUREMENT: "%"})
+    async_fire_time_changed(hass, dt_util.now() + timedelta(minutes=1))
+    await hass.async_block_till_done()
+    assert vehicle_state(hass, config_entry, "switch", "charge_now") == "off"
+    assert mock_eos.run_energy_management.call_count == runs + 1
+    assert mock_eos.run_energy_management.call_args.args[0]["changed_devices"] == ["ev1"]
+
+
+async def test_charge_now_from_the_house_battery_ends_on_unplugging(
+    hass: HomeAssistant,
+    services: Services,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    hass.states.async_set(PLUG_EV1, "on")
+    hass.states.async_set(CONNECTED_WB1, "on")
+    await without_plan(hass, services, config_entry, freezer)
+
+    await switch_vehicle(hass, config_entry, "charge_now_battery")
+    await switch_vehicle(hass, config_entry, "charge_now")
+    assert Services.entities(services.turn_on) == {WB1_ENABLE}
+    assert BAT1_DISCHARGE_LIMIT not in services.values()
+    assert not services.turn_off
+
+    hass.states.async_set(CONNECTED_WB1, "off")
+    await hass.async_block_till_done()
+    assert vehicle_state(hass, config_entry, "switch", "charge_now") == "off"
+    assert vehicle_state(hass, config_entry, "switch", "charge_now_battery") == "on"

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import math
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -30,13 +30,16 @@ from ..domain.actuation import Target, battery_targets, wallbox_targets
 from ..domain.commands import (
     battery_command,
     battery_fallback,
+    battery_hold,
     wallbox_command,
     wallbox_fallback,
+    wallbox_full,
 )
 from ..domain.schedule import slot_start
 from ..domain.site import Site
+from ..domain.targets import ChargeNow, VehicleTargets, charge_now_reached
 from .coordinator import EosCoordinator
-from .states import plug_entities
+from .states import plug_entities, read_soc, vehicle_plugged_in
 
 ISSUE_FALLBACK = "fallback_active"
 FRESH_PLAN_WAIT = timedelta(minutes=2)
@@ -52,11 +55,16 @@ class EosExecutor:
         coordinator: EosCoordinator,
         site: Site,
         interval: timedelta | None = None,
+        targets: Mapping[str, VehicleTargets] | None = None,
+        on_charge_now_end: Callable[[str], object] | None = None,
     ) -> None:
         self.hass = hass
         self.coordinator = coordinator
         self.site = site
         self.interval = interval
+        self.targets = targets or {}
+        self.on_charge_now_end = on_charge_now_end
+        self.charge_now: dict[str, ChargeNow] = {v.device_id: ChargeNow() for v in site.vehicles}
         self.controlled: set[str] = set()
         self.fallback: set[str] = set()
         self.fallback_names: set[str] = set()
@@ -67,25 +75,29 @@ class EosExecutor:
 
     @callback
     def async_start(self) -> CALLBACK_TYPE:
-        """Rewrite a wallbox's setpoints when a vehicle is plugged in.
+        """Rewrite a wallbox's setpoints when a vehicle is plugged in; end charge now on unplug.
 
         Some wallboxes reset their settings when a vehicle is unplugged while their entities
         keep showing the old state.
         """
-        wallbox_of: dict[str, str] = {}
+        wallbox_of: dict[str, tuple[str, str]] = {}
         for wallbox in self.site.wallboxes:
             if (vehicle := self.site.vehicle(wallbox.vehicle_id)) is not None:
                 for entity_id in plug_entities(self.site, vehicle):
-                    wallbox_of[entity_id] = wallbox.device_id
+                    wallbox_of[entity_id] = (wallbox.device_id, vehicle.device_id)
         if not wallbox_of:
             return lambda: None
 
         @callback
         def plugged(event: Event[EventStateChangedData]) -> None:
             old, new = event.data["old_state"], event.data["new_state"]
+            wallbox_id, vehicle_id = wallbox_of[event.data["entity_id"]]
             if new is not None and new.state == STATE_ON and (old is None or old.state != STATE_ON):
-                self._rewrite.add(wallbox_of[event.data["entity_id"]])
+                self._rewrite.add(wallbox_id)
                 self.async_schedule()
+            elif old is not None and old.state == STATE_ON and new is not None:
+                if new.state not in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+                    self._end_charge_now(vehicle_id)
 
         return async_track_state_change_event(self.hass, list(wallbox_of), plugged)
 
@@ -103,23 +115,74 @@ class EosExecutor:
         self.async_schedule()
 
     @callback
+    def async_set_charge_now(self, vehicle_id: str, **changes: Any) -> None:
+        charge_now = self.charge_now[vehicle_id]
+        if changes.get("active") is False:
+            self._end_charge_now(vehicle_id)
+        for key, value in changes.items():
+            setattr(charge_now, key, value)
+        self._notify()
+        self.async_schedule()
+
+    @callback
+    def _end_charge_now(self, vehicle_id: str) -> None:
+        """Back to the plan, which EOS makes again from the new state of charge."""
+        charge_now = self.charge_now[vehicle_id]
+        if not charge_now.active:
+            return
+        charge_now.active = False
+        self._notify()
+        self.async_schedule()
+        if self.on_charge_now_end is not None:
+            self.on_charge_now_end(vehicle_id)
+
+    def _check_charge_now(self) -> None:
+        for vehicle in self.site.vehicles:
+            charge_now = self.charge_now[vehicle.device_id]
+            if not charge_now.active:
+                continue
+            targets = self.targets.get(vehicle.device_id)
+            limit = targets.charge_limit if targets else 100.0
+            if charge_now_reached(charge_now, read_soc(self.hass, vehicle.soc_entity), limit):
+                self._end_charge_now(vehicle.device_id)
+
+    def _holds_batteries(self) -> bool:
+        """True while a plugged-in vehicle charges now without the house batteries."""
+        for vehicle in self.site.vehicles:
+            charge_now = self.charge_now[vehicle.device_id]
+            if (
+                charge_now.active
+                and not charge_now.use_battery
+                and vehicle_plugged_in(self.hass, self.site, vehicle) is not False
+            ):
+                return True
+        return False
+
+    @callback
     def async_schedule(self) -> None:
         self.hass.async_create_task(self.async_execute(), eager_start=False)
 
     def commands(self, at: datetime) -> list[tuple[str, str, list[Target], bool]]:
         """Per device: ID, name, targets and whether it falls back."""
         plan = self.coordinator.data.plan if self.coordinator.data else None
+        hold = self._holds_batteries()
         result: list[tuple[str, str, list[Target], bool]] = []
         for battery in self.site.batteries:
             command = battery_command(plan, self.site, battery, at)
             fallback = command is None
             command = command or battery_fallback(battery)
+            if hold:
+                command = battery_hold(command)
             targets = battery_targets(battery, command)
             result.append((battery.device_id, battery.name, targets, fallback))
         for wallbox in self.site.wallboxes:
-            command = wallbox_command(plan, self.site, wallbox, at)
-            fallback = command is None
-            command = command or wallbox_fallback(wallbox)
+            charge_now = self.charge_now.get(wallbox.vehicle_id)
+            if charge_now is not None and charge_now.active:
+                command, fallback = wallbox_full(wallbox), False
+            else:
+                command = wallbox_command(plan, self.site, wallbox, at)
+                fallback = command is None
+                command = command or wallbox_fallback(wallbox)
             targets = wallbox_targets(wallbox, command)
             result.append((wallbox.device_id, wallbox.name, targets, fallback))
         return result
@@ -134,6 +197,7 @@ class EosExecutor:
 
     async def async_execute(self) -> None:
         async with self._lock:
+            self._check_charge_now()
             if self.awaits_fresh_plan(dt_util.now()):
                 return
             fallback: dict[str, str] = {}

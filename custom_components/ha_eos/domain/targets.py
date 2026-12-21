@@ -19,6 +19,19 @@ class VehicleTargets:
     one_off_active: bool = False
 
 
+@dataclass(slots=True)
+class ChargeNow:
+    """Charging at full power up to a target, bypassing the plan."""
+
+    active: bool = False
+    soc: float = 100.0
+    use_battery: bool = False
+
+
+def charge_now_reached(charge_now: ChargeNow, soc: float | None, charge_limit: float) -> bool:
+    return soc is not None and soc >= min(charge_now.soc, charge_limit)
+
+
 @dataclass(frozen=True, slots=True)
 class ChargeTarget:
     at: datetime

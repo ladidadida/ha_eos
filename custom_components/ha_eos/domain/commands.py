@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 from eos_client import EnergyManagementPlan
@@ -91,8 +91,17 @@ def battery_fallback(battery: Battery) -> BatteryCommand:
     return BatteryCommand(0.0, battery.max_discharge_power_w, True, 0.0)
 
 
+def battery_hold(command: BatteryCommand) -> BatteryCommand:
+    """The command without discharging; grid and PV charging stay as planned."""
+    return replace(command, discharge_limit_w=0.0, export_power_w=0.0)
+
+
+def wallbox_full(wallbox: Wallbox) -> WallboxCommand:
+    phases = max(wallbox.phase_counts)
+    return WallboxCommand(True, wallbox.max_power_w, phases, wallbox.max_current_a)
+
+
 def wallbox_fallback(wallbox: Wallbox) -> WallboxCommand:
     if wallbox.fallback is Fallback.MAX:
-        phases = max(wallbox.phase_counts)
-        return WallboxCommand(True, wallbox.max_power_w, phases, wallbox.max_current_a)
+        return wallbox_full(wallbox)
     return WallboxCommand(False, 0.0)
