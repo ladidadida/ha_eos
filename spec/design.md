@@ -257,9 +257,11 @@ plan; batteries and vehicles get a planned state of charge.
   written to `general/latitude` and `general/longitude`. Empty fields leave EOS unchanged.
 - A third step sets tariff and consumption, written as provider parameters before the provider:
   - Tariff "configured in EOS" leaves `elecprice` and `elecfee` alone. "Fixed" writes one all-day
-    window to `ElecPriceFixed` and clears `elecfee/provider`. "Dynamic" uses `ElecPriceEnergyCharts`
-    (bidding zone) plus `ElecFeeFixed` with fees per kWh and VAT in percent. "Tibber" writes the
-    access token and clears `elecfee/provider`, as Tibber prices include fees.
+    window to `ElecPriceFixed` and clears `elecfee/provider`. "Dynamic" uses `ElecFeeFixed` with
+    fees per kWh and VAT in percent, and the price provider of the chosen forecast beyond the
+    published day-ahead prices: seasonal `ElecPriceEnergyCharts` (bidding zone, ETS) or
+    weather-based `ElecPriceResidualLoad` (DE-LU only, ETS until its model is trained). "Tibber"
+    writes the access token and clears `elecfee/provider`, as Tibber prices include fees.
   - Feed-in tariff: `FeedInTariffFixed`, one all-day window.
   - Yearly consumption: `LoadAkkudoktor`, or `LoadAkkudoktorAdjusted` when a household
     consumption meter is mapped.

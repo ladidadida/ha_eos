@@ -93,6 +93,13 @@ class Tariff(StrEnum):
     TIBBER = "tibber"
 
 
+class PriceForecast(StrEnum):
+    """How EOS extends a dynamic tariff beyond the published day-ahead prices."""
+
+    SEASONAL = "seasonal"
+    WEATHER = "weather"
+
+
 @dataclass(frozen=True, slots=True)
 class PvPlane:
     name: str

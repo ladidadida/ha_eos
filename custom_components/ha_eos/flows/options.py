@@ -38,6 +38,7 @@ from ..const import (
     CONF_INTERVAL_SEC,
     CONF_LOAD_ENTITY,
     CONF_PRICE_CT_KWH,
+    CONF_PRICE_FORECAST,
     CONF_PV_API_KEY,
     CONF_PV_SITE_ID,
     CONF_RUN_INTERVAL_MIN,
@@ -52,7 +53,7 @@ from ..const import (
     provider_option,
 )
 from ..domain.eos_config import PV_KEY_SETTINGS
-from ..domain.site import Tariff
+from ..domain.site import PriceForecast, Tariff
 from .fields import cents_per_kwh, sensor_of, watts
 
 OPTIONS_SCHEMA = probatio.Schema(
@@ -180,6 +181,15 @@ TARIFF_SCHEMA = probatio.Schema(
         probatio.Optional(CONF_BIDDING_ZONE, default=DEFAULT_BIDDING_ZONE): SelectSelector(
             SelectSelectorConfig(options=list(BIDDING_ZONES), mode=SelectSelectorMode.DROPDOWN)
         ),
+        probatio.Optional(
+            CONF_PRICE_FORECAST, default=PriceForecast.SEASONAL.value
+        ): SelectSelector(
+            SelectSelectorConfig(
+                options=[f.value for f in PriceForecast],
+                translation_key=CONF_PRICE_FORECAST,
+                mode=SelectSelectorMode.LIST,
+            )
+        ),
         probatio.Optional(CONF_TIBBER_TOKEN): TextSelector(
             TextSelectorConfig(type=TextSelectorType.PASSWORD)
         ),
@@ -201,6 +211,12 @@ def validate_tariff(user_input: dict[str, Any]) -> dict[str, str]:
     tariff = Tariff(user_input[CONF_TARIFF])
     if tariff is Tariff.FIXED and user_input.get(CONF_PRICE_CT_KWH) is None:
         return {CONF_PRICE_CT_KWH: "price_required"}
+    if (
+        tariff is Tariff.DYNAMIC
+        and user_input.get(CONF_PRICE_FORECAST) == PriceForecast.WEATHER
+        and user_input.get(CONF_BIDDING_ZONE, DEFAULT_BIDDING_ZONE) != DEFAULT_BIDDING_ZONE
+    ):
+        return {CONF_PRICE_FORECAST: "weather_needs_de_lu"}
     if tariff is Tariff.TIBBER and not user_input.get(CONF_TIBBER_TOKEN):
         return {CONF_TIBBER_TOKEN: "token_required"}
     return {}

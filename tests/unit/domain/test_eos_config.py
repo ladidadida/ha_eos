@@ -42,6 +42,12 @@ def test_dynamic_tariff() -> None:
     }
 
 
+def test_dynamic_tariff_with_weather_based_price_forecast() -> None:
+    settings = tariff_settings({"tariff": "dynamic", "price_forecast": "weather"})
+    assert settings["elecprice/energycharts/bidding_zone"] == "DE-LU"
+    assert settings["elecprice/provider"] == "ElecPriceResidualLoad"
+
+
 def test_yearly_consumption_picks_the_adjusted_load_with_a_meter() -> None:
     settings = tariff_settings({"year_energy_kwh": 3500})
     assert settings["load/loadakkudoktor/loadakkudoktor_year_energy_kwh"] == 3500.0

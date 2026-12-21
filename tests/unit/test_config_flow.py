@@ -307,7 +307,16 @@ async def test_options_flow(
     result = await hass.config_entries.options.async_configure(result["flow_id"], eos_step)
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "tariff"
-    tariff = {"tariff": "tibber", "bidding_zone": "DE-LU", "feed_in_ct_kwh": 8.1}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"tariff": "dynamic", "bidding_zone": "AT", "price_forecast": "weather"}
+    )
+    assert result["errors"] == {"price_forecast": "weather_needs_de_lu"}
+    tariff = {
+        "tariff": "tibber",
+        "bidding_zone": "DE-LU",
+        "price_forecast": "seasonal",
+        "feed_in_ct_kwh": 8.1,
+    }
     result = await hass.config_entries.options.async_configure(result["flow_id"], tariff)
     assert result["errors"] == {"tibber_token": "token_required"}
     result = await hass.config_entries.options.async_configure(

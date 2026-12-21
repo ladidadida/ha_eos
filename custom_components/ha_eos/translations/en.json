@@ -78,6 +78,7 @@
           "fees_ct_kwh": "Fees and surcharges",
           "vat_percent": "VAT",
           "bidding_zone": "Market area",
+          "price_forecast": "Price forecast beyond published prices",
           "tibber_token": "Tibber access token",
           "feed_in_ct_kwh": "Feed-in tariff",
           "year_energy_kwh": "Yearly household consumption"
@@ -88,6 +89,7 @@
           "fees_ct_kwh": "Dynamic tariff only: everything per kWh on top of the exchange price, before VAT, e.g. grid fees, levies, electricity tax and the supplier's markup.",
           "vat_percent": "Dynamic tariff only: VAT on price and fees, e.g. 19.",
           "bidding_zone": "Dynamic tariff only: the exchange market area, DE-LU for Germany.",
+          "price_forecast": "Dynamic tariff only. Exchange prices are published for the next day only; EOS estimates the days after. Seasonal: repeats the price pattern of the past weeks. Weather-based: estimates prices from the wind and solar forecast, market area DE-LU only; until EOS has trained its model it uses the seasonal estimate.",
           "tibber_token": "Tibber only: personal access token from developer.tibber.com. Tibber prices include fees and VAT.",
           "feed_in_ct_kwh": "What you are paid per kWh fed into the grid. 0 if you get nothing.",
           "year_energy_kwh": "Household consumption per year without battery and vehicle charging, e.g. from your electricity bill. EOS builds its load forecast from it and adapts it with the household consumption meter."
@@ -98,6 +100,7 @@
     "error": {
       "price_required": "Enter the electricity price of the fixed tariff.",
       "token_required": "Enter the Tibber access token.",
+      "weather_needs_de_lu": "The weather-based price forecast only works for the market area DE-LU.",
       "key_not_supported": "An API key only works with the PV forecast providers Forecast.Solar, Solcast or pvnode.",
       "site_id_required": "Solcast and pvnode also need the site ID."
     }
@@ -502,6 +505,10 @@
         "fixed": "Fixed price",
         "dynamic": "Dynamic (exchange price)",
         "tibber": "Tibber"
+      } },
+    "price_forecast": { "options": {
+        "seasonal": "Seasonal (price pattern of past weeks)",
+        "weather": "Weather-based (wind and solar forecast)"
       } }
   },
   "entity": {

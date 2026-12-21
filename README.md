@@ -26,7 +26,9 @@ Everything EOS needs to plan is set in Home Assistant; nothing has to be configu
    - Grid connection and meters. Meters are cumulative energy sensors (kWh), not power sensors (W).
    - EOS settings: horizon, time step, location, PV forecast and weather provider.
    - Tariff and consumption: fixed, dynamic (exchange price plus fees and VAT) or Tibber, the
-     feed-in tariff and the yearly household consumption.
+     feed-in tariff and the yearly household consumption. For a dynamic tariff, EOS estimates the
+     prices beyond the published day-ahead prices either from the pattern of past weeks or, in
+     Germany, from the wind and solar forecast.
 3. Add devices from the integration page:
    - **Inverter** for every PV inverter and every battery inverter. Its nominal power is the AC
      output from the type plate, not the module peak power in kWp.

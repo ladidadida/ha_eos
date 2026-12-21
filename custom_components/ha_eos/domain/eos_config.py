@@ -13,6 +13,7 @@ from ..const import (
     CONF_INTERVAL_SEC,
     CONF_LOAD_ENTITY,
     CONF_PRICE_CT_KWH,
+    CONF_PRICE_FORECAST,
     CONF_PV_API_KEY,
     CONF_PV_SITE_ID,
     CONF_TARIFF,
@@ -29,6 +30,7 @@ from .site import (
     METER_GRID_IMPORT,
     METER_LOAD,
     Inverter,
+    PriceForecast,
     PvPlane,
     Site,
     Tariff,
@@ -36,6 +38,10 @@ from .site import (
 )
 
 DEFAULT_PV_PROVIDER: Final = "PVForecastAkkudoktor"
+PRICE_PROVIDERS: Final = {
+    PriceForecast.SEASONAL: "ElecPriceEnergyCharts",
+    PriceForecast.WEATHER: "ElecPriceResidualLoad",
+}
 PV_KEY_SETTINGS: Final = {
     "PVForecastForecastSolar": ("forecastsolar", False),
     "PVForecastSolcast": ("solcast", True),
@@ -151,7 +157,8 @@ def tariff_settings(options: Mapping[str, Any]) -> dict[str, Any]:
         settings["elecprice/energycharts/bidding_zone"] = options.get(
             CONF_BIDDING_ZONE, DEFAULT_BIDDING_ZONE
         )
-        settings["elecprice/provider"] = "ElecPriceEnergyCharts"
+        forecast = PriceForecast(options.get(CONF_PRICE_FORECAST, PriceForecast.SEASONAL))
+        settings["elecprice/provider"] = PRICE_PROVIDERS[forecast]
         settings["elecfee/elecfeefixed/consumption_amt_kwh"] = _all_day(
             _cents(options, CONF_FEES_CT_KWH)
         )
