@@ -30,6 +30,7 @@ VEHICLE_ENTITIES = (
     ("number", "one_off_soc"),
     ("datetime", "one_off_departure"),
     ("switch", "one_off"),
+    ("switch", "weekly_plan"),
     ("sensor", "next_target"),
     ("switch", "charge_now"),
     ("number", "charge_now_soc"),

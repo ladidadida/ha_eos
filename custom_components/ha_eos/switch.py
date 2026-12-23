@@ -1,4 +1,4 @@
-"""Control switches of devices; one-off target and charge now switches of vehicles."""
+"""Control switches of devices; target and charge now switches of vehicles."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .bridge.coordinator import DeviceKind
 from .bridge.runtime import EosConfigEntry
 from .entities.control import EosControlSwitch
-from .entities.vehicle import EosChargeNowSwitch, EosOneOffSwitch
+from .entities.vehicle import EosChargeNowSwitch, EosTargetSwitch
 
 PARALLEL_UPDATES = 0
 
@@ -34,7 +34,20 @@ async def async_setup_entry(
     for vehicle in data.site.vehicles:
         async_add_entities(
             [
-                EosOneOffSwitch(data.coordinator, data.runner, vehicle.device_id, vehicle.name),
+                *(
+                    EosTargetSwitch(
+                        data.coordinator,
+                        data.runner,
+                        vehicle.device_id,
+                        vehicle.name,
+                        key,
+                        attribute,
+                    )
+                    for key, attribute in (
+                        ("one_off", "one_off_active"),
+                        ("weekly_plan", "weekly_active"),
+                    )
+                ),
                 *(
                     EosChargeNowSwitch(
                         data.coordinator,

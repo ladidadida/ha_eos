@@ -147,9 +147,10 @@ Errors come as RFC 7807 problem details (`title`, `detail`); unknown routes retu
 - An unavailable entity is skipped; EOS then reports e.g. `battery_soc_missing`.
 - Vehicle targets. EOS takes one target per vehicle; the integration passes the earliest upcoming
   of: the weekly plan (vehicle configuration, per weekday an optional departure time and target
-  SoC; a daily target is the same entry every day) and the one-off target (entities `One-off
-  departure`, `One-off charge target`, `One-off target` switch; on a tie the one-off target wins;
-  the switch turns off once its time has passed). It becomes `min_soc_percentage` and
+  SoC; a daily target is the same entry every day; the restored `Weekly plan` switch, on by
+  default, pauses it while off) and the one-off target (entities `One-off departure`, `One-off
+  charge target`, `One-off target` switch; on a tie the one-off target wins; the switch turns off
+  once its time has passed). It becomes `min_soc_percentage` and
   `min_soc_deadline_datetime`; without one both are 0 and None. `Charge limit` (%) is
   `max_soc_percentage`; the target never exceeds it. The optional cheap charging price X becomes
   `soc_value_steps` `[[limit, X]]`: energy up to the limit is worth X per kWh, so EOS also charges

@@ -71,6 +71,7 @@ energy above it; all plans below reduce to these two.
   is the same entry on every day; no entry means no target)
 - [x] One-off target (date, time, SoC) with an on/off switch; the earliest upcoming target of the
   weekly plan and the one-off target is planned; the switch turns off once its time has passed
+- [x] Weekly plan switch: pause the whole weekly plan (e.g. during a holiday) without losing it
 - [x] Sensor showing the target currently passed to EOS (e.g. "Wed 07:30 → 100 %")
 - [x] Replace the current charge target number and daily departure time
 

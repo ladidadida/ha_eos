@@ -531,6 +531,7 @@
     "switch": {
       "control": { "name": "Control" },
       "one_off": { "name": "One-off target" },
+      "weekly_plan": { "name": "Weekly plan" },
       "charge_now": { "name": "Charge now" },
       "charge_now_battery": { "name": "Charge now from house battery" }
     },

@@ -17,6 +17,7 @@ class VehicleTargets:
     one_off_soc: float = 100.0
     one_off_at: datetime | None = None
     one_off_active: bool = False
+    weekly_active: bool = True
 
 
 @dataclass(slots=True)
@@ -40,11 +41,11 @@ class ChargeTarget:
 
 
 def next_target(vehicle: Vehicle, targets: VehicleTargets, now: datetime) -> ChargeTarget | None:
-    """The earliest upcoming target of the weekly plan and the one-off target."""
+    """The earliest upcoming target of the weekly plan (unless paused) and the one-off target."""
     candidates: list[ChargeTarget] = []
     if targets.one_off_active and targets.one_off_at is not None and targets.one_off_at > now:
         candidates.append(ChargeTarget(targets.one_off_at, targets.one_off_soc, True))
-    for entry in vehicle.weekly_plan:
+    for entry in vehicle.weekly_plan if targets.weekly_active else ():
         day = now.date() + timedelta(days=(entry.weekday - now.weekday()) % 7)
         at = datetime.combine(day, entry.departure, tzinfo=now.tzinfo)
         if at <= now:

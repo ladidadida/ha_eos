@@ -43,3 +43,11 @@ def test_target_config() -> None:
     assert config["min_soc_deadline_datetime"] == monday.isoformat()
     one_off.one_off_active = False
     assert target_config(car, one_off, sunday)["min_soc_percentage"] == 100
+
+    paused = VehicleTargets(weekly_active=False)
+    config = target_config(car, paused, sunday)
+    assert config["min_soc_percentage"] == 0
+    assert config["min_soc_deadline_datetime"] is None
+    assert config["soc_value_steps"] == [[100, 0.25]]
+    paused.one_off_soc, paused.one_off_at, paused.one_off_active = 80, monday, True
+    assert target_config(car, paused, sunday)["min_soc_percentage"] == 80

@@ -70,12 +70,15 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
         <div class="row"><label>${t.departure}</label><input type="datetime-local" id="oneoffat"></div>
         <div class="row"><label>${t.target}</label>${rangeInput(`id="oneoffsoc"`)}</div>
       </div>
-      <div class="section"><h3>${t.weeklyPlan}</h3><div class="help">${t.weeklyHelp}</div>
+      <div class="section"><h3>${t.weeklyPlan}</h3>
+        <div class="row"><label>${t.active}</label><input type="checkbox" id="weekly"></div>
+        <div class="help">${t.weeklyHelp}</div>
         <table>${rows}</table>
         <div class="row"><label>${t.cheapPrice}</label><span><input type="number" min="0" max="200" step="0.1" id="cheap" value="${field("cheap", v.cheap_price_ct_kwh ?? "")}"> ct/kWh</span></div>
         <div class="help">${t.cheapHelp}</div>
         <div class="row"><span class="${Object.keys(draft).length ? "error" : "sub"}" id="status">${Object.keys(draft).length ? t.unsaved : ""}</span>
-          <button id="save">${t.save}</button></div>
+          <button id="save"${Object.keys(draft).length ? "" : " disabled"}>${t.save}</button></div>
+        <div class="help">${t.saveHelp}</div>
       </div></ha-card>`;
     this._bind(v, t);
   }
@@ -95,6 +98,7 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
     setRange(root.getElementById("limit"), state(e.charge_limit), this);
     setRange(root.getElementById("oneoffsoc"), state(e.one_off_soc), this);
     root.getElementById("oneoff").checked = state(e.one_off) === "on";
+    root.getElementById("weekly").checked = state(e.weekly_plan) !== "off";
     setRange(root.getElementById("nowsoc"), state(e.charge_now_soc), this);
     root.getElementById("now").checked = state(e.charge_now) === "on";
     root.getElementById("nowbattery").checked = state(e.charge_now_battery) === "on";
@@ -115,7 +119,7 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
     const v = this._vehicle();
     if (!v) return [];
     const e = v.entities;
-    return [v.soc_entity, v.plugged_entity, e.charge_limit, e.one_off, e.one_off_departure, e.one_off_soc,
+    return [v.soc_entity, v.plugged_entity, e.charge_limit, e.one_off, e.one_off_departure, e.one_off_soc, e.weekly_plan,
       e.charge_now, e.charge_now_soc, e.charge_now_battery,
       ...(this._config.extra_entities || [])].filter(Boolean);
   }
@@ -149,6 +153,8 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
       call("number", "set_value", { entity_id: e.charge_limit, value: Number(ev.target.value) }));
     root.getElementById("oneoff")?.addEventListener("change", (ev) =>
       call("switch", ev.target.checked ? "turn_on" : "turn_off", { entity_id: e.one_off }));
+    root.getElementById("weekly")?.addEventListener("change", (ev) =>
+      call("switch", ev.target.checked ? "turn_on" : "turn_off", { entity_id: e.weekly_plan }));
     root.getElementById("oneoffat")?.addEventListener("change", (ev) => {
       if (ev.target.value) call("datetime", "set_value", { entity_id: e.one_off_departure, datetime: ev.target.value.replace("T", " ") + ":00" });
     });
@@ -170,6 +176,7 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
       const status = root.getElementById("status");
       status.className = "error";
       status.textContent = t.unsaved;
+      root.getElementById("save").disabled = false;
     }));
     root.getElementById("save")?.addEventListener("click", async () => {
       const plan = {};
@@ -186,6 +193,7 @@ export class EosBridgeVehicleCard extends EosBridgeBase {
         this._draft = {};
         status.className = "sub";
         status.textContent = t.saved;
+        root.getElementById("save").disabled = true;
         setTimeout(() => this._load(), 3000);
       } catch (err) {
         status.className = "error";
